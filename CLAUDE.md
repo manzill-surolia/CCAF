@@ -1,8 +1,8 @@
 # CLAUDE.md
 
 manzill-surolia.github.io/CCAF/: the CCAF study library (`src/ccaf`) and its code pages (`src/ccaf-live`), built into
-`_site/CCAF/` by `python build.py --strict` and deployed by `.github/workflows/pages.yml`. See README.md. The homepage
-(`Climb-to-be-certified`) and the other exams (`AZ-305`, `AZ-700`) are repos of their own.
+`_site/CCAF/` by `python build.py --strict` and deployed by `.github/workflows/pages.yml`. See README.md. The other
+exams (`AZ-305`, `AZ-700`) are repos of their own.
 
 - **URLs:** every page address follows `URLS.md` (`/<EXAM>/<page-name>/<label><number>`, domain items under their
   family, e.g. `/CCAF/agentic-architecture-and-orchestration/agentic-loop-implementation/task1a`). The rules are code in

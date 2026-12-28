@@ -157,13 +157,6 @@ a { color: inherit; text-decoration: none; }
   color: transparent;
 }
 .brand-sub { font-size: 12.5px; color: var(--text-faint); }
-/* Link back to the Climb to be certified home page (its own repo). */
-.home-link {
-  margin-left: 14px; padding: 3px 10px; border: 1px solid var(--border); border-radius: 999px;
-  font-size: 12.5px; color: var(--text-faint); white-space: nowrap;
-}
-.home-link:hover { color: var(--text); border-color: var(--accent); }
-.home-short { display: none; }
 
 .spacer { flex: 1; }
 
@@ -1324,9 +1317,6 @@ tbody tr:hover td { background: var(--bg-sunken); }
   .hero h1 { font-size: 30px; }
   #navFilter, #navFilter:focus { width: 200px; }
   .brand-sub { display: none; }
-  .home-link { margin-left: 8px; padding: 3px 8px; }
-  .home-long { display: none; }
-  .home-short { display: inline; }
   .rail-left {
     position: fixed;
     inset: calc(var(--topbar-h) + 2px) auto 0 0;
@@ -1349,7 +1339,6 @@ tbody tr:hover td { background: var(--bg-sunken); }
 @media (max-width: 600px) {
   .topbar { gap: 8px; padding: 0 12px; }
   .spacer { display: none; }
-  .brand-mark { font-size: 14px; line-height: 1.15; width: min-content; }  /* two short lines, breaking at the hyphen */
   .search-wrap { flex: 1; min-width: 0; }
   #navFilter, #navFilter:focus { width: 100%; }
   .rail-right { width: 100%; }

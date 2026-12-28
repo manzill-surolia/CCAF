@@ -19,7 +19,7 @@ Parent family / title / sequence number. Each part is used when it has a name:
 
 | Part | Rule | Example |
 | --- | --- | --- |
-| `<EXAM>` | The exam code, in capitals, as on the homepage nav; also the repo's name | `AZ-305`, `AZ-700`, `CCAF` |
+| `<EXAM>` | The exam code, in capitals; also the repo's name | `AZ-305`, `AZ-700`, `CCAF` |
 | `<family>` | Domain items: the domain's name; foundations pages: `foundations`. The name is written the same way as a page name, without "Domain N" | "Domain 1 · Identity, governance & monitoring" → `identity-governance-and-monitoring` |
 | `<page-name>` | The page's own title, all lowercase: `&` becomes "and", and any run of other characters (spaces, commas, dots, slashes, colons) becomes one hyphen | "Azure Front Door" → `azure-front-door` |
 | `<label>` | What the exam calls this kind of page, lowercase | `skill`, `task`, `domain`, `case-study`, `scenario`, `workflow`, `live-example`, `live-domain`, `exercise` |
@@ -129,5 +129,3 @@ case.
    - Put `"href": site.path(slug)` in `data/index.json`.
 5. Run `python build.py --strict`, then `python serve.py` and open `http://localhost:8000/<EXAM>/`. The build checks every link and `#anchor`, and fails if a link still uses `.html`, `pages/`, or an old address.
 6. In the new repo, set **Settings → Pages → Source** to **GitHub Actions**, then push to `main`.
-7. In `index.html` of the `Climb-to-be-certified` repo, turn on the exam's "Coming soon" step, or add a step (its
-   `CLAUDE.md` says how).

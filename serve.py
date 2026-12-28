@@ -6,7 +6,7 @@ _site/ stands for manzill-surolia.github.io and holds one folder, this repo's si
 (_site/<EXAM>/). Like Pages, /<EXAM>/some/page serves some/page.html, so the
 extensionless links work locally too. An address Pages can't find (a trailing slash,
 a folder with no index.html, a missing page) gets a 404 with the site's own
-404.html, as on Pages. The homepage is another repo, so its link is a 404 here.
+404.html, as on Pages.
 """
 from __future__ import annotations
 

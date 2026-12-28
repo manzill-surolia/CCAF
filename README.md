@@ -1,9 +1,8 @@
 # CCAF study library
 
 Study site for **Claude Certified Architect — Foundations**, served at
-[manzill-surolia.github.io/CCAF](https://manzill-surolia.github.io/CCAF/). The homepage and the other exams have their
-own repos: [Climb-to-be-certified](https://github.com/manzill-surolia/Climb-to-be-certified),
-[AZ-305](https://github.com/manzill-surolia/AZ-305), [AZ-700](https://github.com/manzill-surolia/AZ-700).
+[manzill-surolia.github.io/CCAF](https://manzill-surolia.github.io/CCAF/). The other exams have their
+own repos: [AZ-305](https://github.com/manzill-surolia/AZ-305), [AZ-700](https://github.com/manzill-surolia/AZ-700).
 
 ## What's on the site
 

@@ -38,8 +38,6 @@ SITE = OUT / "CCAF"  # what is published
 LIBRARY = ROOT / "src" / "ccaf"
 # Runnable code for the scenarios, tasks and exercises, published inside /CCAF/.
 CCAF_LIVE = ROOT / "src" / "ccaf-live"
-# The homepage, on the same host but in its own repo (Climb-to-be-certified), so its file isn't here to check.
-HOMEPAGE = "/Climb-to-be-certified/"
 # The id the builder uses for a baked-in AI key; it may not reach the public site.
 KEY_ID = "ccaf-config"
 # Builder report lines that mean something needs fixing.
@@ -81,7 +79,7 @@ def assemble() -> None:
 NOT_FOUND = r"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Page not found · Climb to be certified</title><meta name="robots" content="noindex">
+<title>Page not found · CCAF-Architect</title><meta name="robots" content="noindex">
 <script>
 // GitHub Pages serves this page for any address it can't find. Send the reader on when a mistyped
 // form (a trailing slash, .html, other letter case) names a page, keeping the #anchor.
@@ -112,9 +110,8 @@ NOT_FOUND = r"""<!DOCTYPE html>
 </style>
 </head><body><main>
 <h1>Page not found</h1>
-<p>This address doesn't match a page. Pick up from one of these:</p>
+<p>This address doesn't match a page. Pick up from the library:</p>
 <ul>
-  <li><a href="/Climb-to-be-certified/">Climb to be certified: home</a></li>
   <li><a href="/CCAF/">CCAF-Architect and CCAF-Associate</a></li>
 </ul>
 </main></body></html>
@@ -181,8 +178,6 @@ def check_links() -> list[str]:
             parts = urlsplit(url)
             if parts.scheme or url.startswith("//"):
                 continue  # external (https:, tel:, mailto:, data:)
-            if url == HOMEPAGE:
-                continue
             path, frag = unquote(parts.path), unquote(parts.fragment)
             if path.endswith(".html") or "/pages/" in f"/{path}" or OLD_ADDRESS.search(posixpath.normpath(path) if path else ""):
                 problems.append(f"{rel}: old-style link {url}")

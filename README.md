@@ -25,7 +25,7 @@ all lowercase after the exam code, with no `.html`.
 | Practice assessment (Associate) | `/CCAF/associate/assessment1` |
 | Mindmap | `/CCAF/mindmap` |
 | CCER: every concept as why, an animated flow, build, configure, anti-patterns, do | `/CCAF/ccer` |
-| Repo Map: one repo, what file goes where, with config, sample code and setup steps | `/CCAF/repo-map` |
+| Repo Map: one repo as a VS Code-style Explorer; click a file for what it sets up, its code and anti-patterns | `/CCAF/repo-map` |
 | Final Cheat Sheet | `/CCAF/final-cheat-sheet` |
 
 The rules are code in `src/sitekit.py`, the same file in every exam repo. A page has only its current address.

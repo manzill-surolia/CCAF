@@ -19,8 +19,8 @@ The scenarios and task statements have no page here: the menu opens their code p
 ## What the build prints, and the targets
 
 - `pages: 36 + 6 practice assessments + 3 for the Associate exam`; `mindmap: 5 domains · 30 tasks · 6 scenarios`;
-  `ccer: 25 concepts · 100 anti-patterns · 30 tasks` and no `ccer warning:`; `repo map: 11 concepts · 27 files ·
-  48 setup steps` and no `repo-map warning:`;
+  `ccer: 25 concepts · 100 anti-patterns · 30 tasks` and no `ccer warning:`; `repo map: 27 folders · 41 files` and no
+  `repo-map warning:`;
   `final cheat sheet: 172 exact names · 15 exam traps · 150 anti-patterns`.
 - `explanations: N/428 code blocks annotated`: 0 missing, 0 stale, 0 uncovered lines after any workbook or parser
   change. `explainers: 62 specs` (`content/workflows.json`, drawn on the Mindmap, CCER and in the PDFs).
@@ -83,12 +83,14 @@ A change to these heuristics changes the site and the PDFs at once, and can move
   why, fix}`) and do this (2–4). Bullets are simple English, `name` marks become code. A topic sits under the domain
   of its first task; every task is in a topic; no 8-word run may match the guide. Check every name, path, flag and
   setting against the current docs.
-- `repo-map.json`: the Repo Map (`repo_map.py`): `{about, repo, tree, home, concepts}`. `tree` / `home` are the
-  example repo and `~/`, nodes `{n, note, c?: [concept ids], kids?}` (a folder has `kids`; it blinks for every concept
-  inside it). A concept is `{id, chip, title, what, where: [[file, who reads it and when, in git]], config?, code?:
-  [{file, lines}], steps?: [{do, why, cmd?}], check?, see: [{label, to}], ccer}`: `see` names a live-project file
-  (`live-example1#/hooks/refund_guard.py`), `ccer` its CCER card; CCER's cards link back (`setup_cards`). Run every
-  sample before it goes in, and check every key, flag and command against the current docs.
+- `repo-map.json`: the Repo Map (`repo_map.py`), only the repo as a VS Code-style Explorer (folders first, A to Z)
+  and an editor pane per entry: `{repo, repo_d, repo_story, home_d, home_story, open, setup, tree, home}`. `tree` /
+  `home` are the example repo and `~/`, nodes `{n, d (the hover line), story: [paragraph | {file, code: [lines]}],
+  see?: [{label, to}], ccer?: [card ids], kids?}` (a folder has `kids`). `see` names a live-project file
+  (`live-example1#/hooks/refund_guard.py`); `ccer` cards give the pane its anti-patterns (from `ccer.json`, written
+  once) and a link; `setup` maps a CCER card to the file its "Set it up" chip opens (`#f-<path>`); `open` is the pane
+  shown first. The files are a real repo: keep it runnable (`pip install -e .`, its tests, the hook script) and check
+  every key, flag and command against the current docs before it goes in.
 - `course-map.json`: which task each course-guide lecture goes under (`course_merge.py`; the build fails on a lecture
   missing from it). `course/` holds the guide's .docx (no script makes it, so it can't be regenerated) and the lecture
   samples (`course/CLAUDE.md`).

@@ -35,7 +35,7 @@ import course_merge  # noqa: E402  (the course guide: the home page's domain wei
 import final_sheet  # noqa: E402  (the Final Cheat Sheet, last in the menu)
 import mindmap  # noqa: E402  (the whole exam on one map, before the Final Cheat Sheet)
 import ccer  # noqa: E402  (every concept: why, how it flows, build, configure, avoid, do)
-import repo_map  # noqa: E402  (one repo: what file goes where, with config, code and setup steps)
+import repo_map  # noqa: E402  (one repo as a VS Code-style Explorer: what each file sets up, with its code)
 
 # Paths are resolved from this file, so the script works from any directory.
 HERE = Path(__file__).parent
@@ -1083,7 +1083,7 @@ def ccer_html(p: dict, pages: list[dict], nav: str, config: dict, ver: str) -> s
 def repo_map_html(p: dict, pages: list[dict], nav: str, config: dict, ver: str) -> str:
     """The Repo Map (repo_map.py) in the site frame."""
     link = lambda to: final_sheet.link_for(to, live_page, code_href)  # noqa: E731
-    return doc_shell(p, pages, nav, config, ver, "rmap-doc", *repo_map.render(p, repo_map.load(), link))
+    return doc_shell(p, pages, nav, config, ver, "rmap-doc", *repo_map.render(p, repo_map.load(), link, ccer.load()["topics"]))
 
 
 def final_html(p: dict, pages: list[dict], nav: str, config: dict, ver: str) -> str:
@@ -1096,12 +1096,14 @@ def final_html(p: dict, pages: list[dict], nav: str, config: dict, ver: str) -> 
 def doc_shell(p: dict, pages: list[dict], nav: str, config: dict, ver: str, cls: str,
               src: str, lead: str, toc: list[dict], body: str, *, tools: str = "") -> str:
     """The frame the Mindmap and the Final Cheat Sheet share: title, source line, lead, "On this page", body, pager."""
-    toc_html = f'<details class="toc" open><summary>On this page</summary>{render_toc(toc)}</details>'
+    # A page with no sections (the Repo Map) has no "On this page", and one with no lead no lead line.
+    toc_html = f'<details class="toc" open><summary>On this page</summary>{render_toc(toc)}</details>' if toc else ""
+    lead_html = f'<p class="journey-summary">{lead}</p>' if lead else ""
     main = f"""<article class="doc {cls}">
   <p class="eyebrow">{E(p["group"])} <span class="sep">/</span> {p["index"]} of {len(pages)}</p>
   <h1 class="doc-title"><span class="serial-chip">{E(p["serial"])}</span>{E(p["title"])}</h1>
   <p class="source">Source: {src}{tools}</p>
-  <p class="journey-summary">{lead}</p>
+  {lead_html}
   {toc_html}
   <div class="{cls}-body">{body}</div>
   {render_pager(p, pages)}
@@ -1166,7 +1168,7 @@ def main() -> int:
         pages.append(mindmap.page(concepts, DOMAINS, content, scenario_tasks(forms), len(pages) + 1))
         if (ccer_data := ccer.load())["topics"]:
             pages.append(ccer.page(ccer_data, DOMAINS, len(pages) + 1))
-        if (rmap_data := repo_map.load())["concepts"]:
+        if (rmap_data := repo_map.load())["tree"]:
             pages.append(repo_map.page(rmap_data, len(pages) + 1))
         pages.append(final_sheet.page(concepts, DOMAINS, course_merge._weights(course), len(pages) + 1))
     config = ai_config(load_env())

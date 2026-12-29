@@ -1871,92 +1871,82 @@ html:not(.js) .assess-bar, html:not(.js) .assess-result { display: none; }
   .ccer-topic { break-inside: avoid; }
 }
 
-/* repo_map.py: chips, then the repo's tree (every folder open) beside a card per concept.
-   A picked concept lights its files; the folders that hold them blink three times. */
-.rmap { container-type: inline-size; --rm-text: #20262d; --rm-head: #4a5460; --rm-guide: #848c98; --rm-step: 18px; }
-[data-theme="dark"] .rmap { --rm-text: #f3f5f8; --rm-head: #c3cad4; --rm-guide: #67717f; }
-.rmap-chips { position: sticky; top: var(--topbar-h); z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 14px; padding: 8px 0; background: var(--bg); border-bottom: 1px solid var(--border); }
-.rmap-chips-label { margin-right: 4px; font-size: var(--fs-label); font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--rm-head); }
-.rmap-chip { padding: 4px 11px; font: inherit; font-size: var(--fs-small); font-weight: 600; line-height: 1.4; color: var(--rm-text); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 999px; cursor: pointer; }
-.rmap-chip:hover { border-color: var(--accent); }
-.rmap-chip[aria-pressed="true"] { color: #fff; background: var(--accent); border-color: var(--accent); }
-[data-theme="dark"] .rmap-chip[aria-pressed="true"] { color: #0f1115; }
-.rmap-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
-.rmap-side { scroll-margin-top: calc(var(--topbar-h) + 100px); }
-/* Side by side only where the cards keep room for their code; else the tree sits on top and each card can show itself in it. */
-@container (min-width: 960px) {
-  .rmap-grid { grid-template-columns: minmax(300px, 370px) minmax(0, 1fr); align-items: start; }
-  .rmap-side { position: sticky; top: calc(var(--topbar-h) + 58px); max-height: calc(100vh - var(--topbar-h) - 70px); overflow: auto; }
-  .rmap-totree { display: none; }
+/* repo_map.py: the example repo as VS Code's Explorer, and an editor pane for the file picked.
+   Rows 22px, 18px per level, a guide line and an elbow to every row (3:1 or more); text #20262d / #f3f5f8 at 450. */
+.rmap { container-type: inline-size; --rm-text: #20262d; --rm-head: #4a5460; --rm-guide: #848c98; --rm-step: 18px;
+  --rm-side: #f3f4f6; --rm-sel: #dfe3f8; --rm-row: 22px; }
+[data-theme="dark"] .rmap { --rm-text: #f3f5f8; --rm-head: #c3cad4; --rm-guide: #67717f; --rm-side: #181b21; --rm-sel: #2a2f48; }
+.rmap-grid { display: grid; grid-template-columns: minmax(0, 1fr); border: 1px solid var(--border-strong); border-radius: var(--radius); overflow: hidden; background: var(--surface); }
+.rmap-explorer { max-height: 62vh; overflow: auto; background: var(--rm-side); border-bottom: 1px solid var(--border-strong); }
+.rmap-editor { scroll-margin-top: calc(var(--topbar-h) + 8px); min-width: 0; }
+/* Side by side, both panes scrolling on their own, once the editor keeps room for code. */
+@container (min-width: 700px) {
+  .rmap-grid { grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); height: max(520px, calc(100vh - var(--topbar-h) - 120px)); }
+  .rmap-explorer { max-height: none; border-bottom: 0; border-right: 1px solid var(--border-strong); }
+  .rmap-editor { overflow: auto; }
+  .rmap-back { display: none; }
 }
-.rmap-totree { float: right; margin: 4px 0 0 10px; padding: 3px 10px; font: inherit; font-size: var(--fs-meta); font-weight: 600; line-height: 1.4; color: var(--accent-text); background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 999px; cursor: pointer; }
-.rmap-side { padding: 6px 0 4px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
-.rmap-hint { margin: 6px 12px 6px; font-size: var(--fs-small); font-weight: 450; color: var(--rm-head); }
+.rmap-ex-head { position: sticky; top: 0; z-index: 1; margin: 0; padding: 8px 12px 6px; font-size: var(--fs-tiny); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--rm-head); background: var(--rm-side); }
 
-/* The tree: each level 18px in, a guide line down from its folder and an elbow to every row (3:1 or more). */
-.rmap-tree { font-size: 13.2px; }
-.rmap-tree ul { list-style: none; margin: 0; padding: 0; }
-.rmap-tree li { position: relative; margin: 0; }
-.rmap-tree ul ul > li::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(15px + (var(--d) - 1) * var(--rm-step)); border-left: 1px solid var(--rm-guide); pointer-events: none; }
-.rmap-tree ul ul > li:last-child::before { bottom: auto; height: 13px; }
-.rmap-tree ul ul > li > .rmap-row::after, .rmap-tree ul ul > li > details > .rmap-row::after { content: ""; position: absolute; top: 13px; left: calc(15px + (var(--d) - 1) * var(--rm-step)); width: 9px; border-top: 1px solid var(--rm-guide); pointer-events: none; }
-.rmap-row { position: relative; display: flex; align-items: center; gap: 6px; width: 100%; min-height: 26px; padding: 0 8px 0 calc(8px + var(--d) * var(--rm-step)); font: inherit; color: var(--rm-text); text-align: left; white-space: nowrap; background: none; border: 0; cursor: pointer; list-style: none; }
-.rmap-row::-webkit-details-marker { display: none; }
-.rmap-row:hover { background: var(--bg-sunken); }
+/* The tree. */
+.rmap-tree { margin: 0 0 8px; padding: 0; font-size: 13px; }
+.rmap-tree ul { margin: 0; padding: 0; }
+.rmap-tree li { position: relative; margin: 0; list-style: none; }
+.rmap-tree li li::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(16px + (var(--d) - 1) * var(--rm-step)); border-left: 1px solid var(--rm-guide); pointer-events: none; }
+.rmap-tree li li:last-child::before { bottom: auto; height: calc(var(--rm-row) / 2); }
+.rmap-tree li li > .rmap-row::before { content: ""; position: absolute; top: calc(var(--rm-row) / 2); left: calc(16px + (var(--d) - 1) * var(--rm-step)); width: 9px; border-top: 1px solid var(--rm-guide); pointer-events: none; }
+.rmap-tree .is-parent > ul > li::before, .rmap-tree .is-parent > ul > li > .rmap-row::before { border-color: var(--accent); }
+.rmap-row { position: relative; display: flex; align-items: center; gap: 5px; width: 100%; height: var(--rm-row); padding: 0 10px 0 calc(8px + var(--d) * var(--rm-step)); font: inherit; font-weight: 450; color: var(--rm-text); text-align: left; white-space: nowrap; background: none; border: 0; border-radius: 0; cursor: pointer; }
+.rmap-row:hover { background: color-mix(in srgb, var(--rm-guide) 16%, transparent); }
+.rmap-row:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
+.rmap-row.is-sel { background: var(--rm-sel); }
+.rmap-row.is-sel::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--accent); }
+.rmap-chev { flex: none; width: 16px; height: 16px; color: var(--rm-head); transition: transform .12s; }
+.is-open > .rmap-row .rmap-chev { transform: rotate(90deg); }
+.rmap-chev-gap { flex: none; width: 16px; }
+.rmap-node:not(.is-open) > ul { display: none; }
 .rmap-name { flex: none; }
-.rmap-dir > details > .rmap-row .rmap-name { font-weight: 600; }
-.rmap-count { flex: none; font-size: 11px; color: var(--rm-head); font-variant-numeric: tabular-nums; }
-.rmap-note { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-meta); font-weight: 450; color: var(--rm-head); }
-.rmap-ico { flex: none; display: inline-grid; width: 16px; height: 16px; color: var(--accent); }
+.is-dir > .rmap-row .rmap-name { font-weight: 600; }
+.is-parent > .rmap-row .rmap-name { color: var(--accent-text); }
+.rmap-count { flex: none; margin-left: 2px; padding: 0 5px; font-size: 10.5px; line-height: 15px; color: var(--rm-head); background: color-mix(in srgb, var(--rm-guide) 18%, transparent); border-radius: 8px; font-variant-numeric: tabular-nums; }
+.rmap-ico { flex: none; display: inline-grid; width: 16px; height: 16px; color: #c08a2c; }
+[data-theme="dark"] .rmap-ico { color: #dcb67a; }
 .rmap-ico svg { width: 16px; height: 16px; }
-.rmap-ico .wide, details[open] > .rmap-row .rmap-ico .shut { display: none; }
-details[open] > .rmap-row .rmap-ico .wide { display: inline; }
-.rmap-badge { flex: none; display: inline-grid; place-items: center; width: 24px; height: 16px; font: 700 .58rem/1 var(--mono); color: #fff; background: #5b6470; border-radius: 3px; }
+.rmap-ico .wide, .is-open > .rmap-row .rmap-ico .shut { display: none; }
+.is-open > .rmap-row .rmap-ico .wide { display: inline; }
+.rmap-badge { flex: none; display: inline-grid; place-items: center; min-width: 24px; height: 15px; padding: 0 2px; font: 700 .56rem/1 var(--mono); color: #fff; background: #5b6470; border-radius: 3px; }
 .rmap-badge[data-b="PY"] { background: #3b6fd4; }
 .rmap-badge[data-b="{}"] { background: #b7791f; }
-.rmap-badge[data-b="TXT"], .rmap-badge[data-b="GIT"] { background: #6b7480; }
-.rmap-home > details > .rmap-row { margin-top: 6px; border-top: 1px dashed var(--border-strong); }
+.rmap-badge[data-b="YML"] { background: #7c3aed; }
+.rmap-badge[data-b="TOML"] { background: #9a4a1c; }
+.rmap-badge[data-b="ENV"] { background: #15803d; }
+.rmap-badge[data-b="GIT"] { background: #c2410c; }
+.rmap-tree > li + li { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--border-strong); }
 
-/* A pick: its files lit, a bar on the left; other files step back; its folders blink. */
-.rmap.has-pick .rmap-file:not(.is-lit) > .rmap-row { opacity: .55; }
-.rmap-file.is-lit > .rmap-row { background: var(--accent-soft); }
-.rmap-file.is-lit > .rmap-row::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); }
-.rmap-file.is-lit .rmap-name { color: var(--accent-text); font-weight: 600; }
-.rmap-dir.is-lit > details > .rmap-row .rmap-name { color: var(--accent-text); }
-.rmap-dir.is-blink > details > .rmap-row { animation: rmap-blink .6s ease-in-out 3; }
-@keyframes rmap-blink { 0%, 100% { background: transparent; } 50% { background: color-mix(in srgb, var(--accent) 28%, transparent); } }
-@media (prefers-reduced-motion: reduce) { .rmap-dir.is-blink > details > .rmap-row { animation: none; background: var(--accent-soft); } }
-
-/* A concept card. */
-.rmap-concept { margin: 0 0 20px; padding: 10px 16px 14px; background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--accent); border-radius: var(--radius); scroll-margin-top: calc(var(--topbar-h) + 64px); }
-.rmap-concept.is-pick { box-shadow: 0 0 0 2px var(--accent); }
-.rmap-concept-h.doc-h { margin: 2px 0 6px; font-size: 18px; scroll-margin-top: calc(var(--topbar-h) + 64px); }
-.rmap-concept-h.doc-h::after { content: none; }
-.rmap-what { margin: 0 0 12px; font-size: var(--fs-read); font-weight: 450; line-height: 1.6; color: var(--rm-text); }
-.rmap-what code, .rmap-sec :not(pre) > code, .rmap-table code { font: 500 .92em var(--mono); padding: 0 4px; background: var(--bg-sunken); border: 1px solid var(--border); border-radius: 4px; }
-.rmap-sec { margin: 0 0 14px; }
-.prose .rmap h4, .rmap h4 { margin: 0 0 6px; font-size: var(--fs-label); font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--rm-head); }
-.rmap-sec ul { margin: 0; padding: 0 0 0 18px; }
-.rmap-sec li { margin: 0 0 5px; font-size: var(--fs-read); font-weight: 450; line-height: 1.6; color: var(--rm-text); }
-.rmap-sec .code { margin: 8px 0 0; }
-.rmap-table-wrap { overflow-x: auto; }
-.rmap-table { width: 100%; border-collapse: collapse; font-size: var(--fs-small); font-weight: 450; color: var(--rm-text); }
-.rmap-table th { padding: 5px 8px; text-align: left; font-size: var(--fs-label); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--rm-head); border-bottom: 1px solid var(--border-strong); }
-.rmap-table td { padding: 6px 8px; vertical-align: top; border-bottom: 1px solid var(--border); }
-.rmap-table td:last-child { white-space: nowrap; }
-.rmap-steps { margin: 0; padding: 0; list-style: none; counter-reset: rmstep; }
-.rmap-steps > li { position: relative; margin: 0 0 10px; padding: 0 0 0 32px; counter-increment: rmstep; }
-.rmap-steps > li::before { content: counter(rmstep); position: absolute; left: 0; top: 1px; display: grid; place-items: center; width: 22px; height: 22px; font: 700 12px/1 var(--mono); color: #fff; background: var(--accent); border-radius: 50%; }
-[data-theme="dark"] .rmap-steps > li::before { color: #0f1115; }
-.rmap-steps strong { font-weight: 650; }
-.rmap-see.mm-chips { margin: 4px 0 0; }
-.rmap-ccer.mm-chip { border-style: dashed; }
-@media (max-width: 760px) {
-  .rmap-concept { padding: 8px 12px 12px; }
-  .rmap-chips { position: static; }
-  .rmap-note { display: none; }
-}
+/* The editor: a tab, the path, then what you set up in that file. */
+.rmap-pane[hidden] { display: none; }
+.rmap-tab { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 7px; padding: 0 12px; height: 36px; background: var(--rm-side); border-bottom: 1px solid var(--border-strong); }
+.rmap-tab-name { align-self: stretch; display: flex; align-items: center; margin: 0 0 -1px; padding: 0 2px; font: 600 13px var(--mono); color: var(--rm-text); border-bottom: 2px solid var(--accent); }
+.rmap-back { margin-left: auto; padding: 3px 10px; font: inherit; font-size: var(--fs-meta); font-weight: 600; color: var(--accent-text); background: var(--surface); border: 1px solid var(--accent); border-radius: 999px; cursor: pointer; }
+.rmap-crumbs { margin: 0; padding: 6px 18px; font-family: var(--mono); font-size: var(--fs-tiny); color: var(--rm-head); border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.rmap-body { padding: 14px 18px 22px; font-size: var(--fs-read); font-weight: 450; line-height: 1.65; color: var(--rm-text); }
+.rmap-body > p { margin: 0 0 10px; }
+.rmap-body .rmap-d { font-size: 15px; font-weight: 600; }
+.rmap-body :not(pre) > code { padding: 1px 5px; font-size: .9em; background: var(--bg-sunken); border: 1px solid var(--border); border-radius: 4px; }
+.rmap-body figure.code { margin: 6px 0 14px; }
+.rmap-avoid { margin: 18px 0 8px; }
+.rmap-avoid h4 { margin: 0 0 8px; font-size: var(--fs-label); font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--rm-head); }
+.rmap-avoid ul { margin: 0; padding: 0; list-style: none; }
+.rmap-avoid li { display: grid; gap: 2px; margin: 0 0 8px; padding: 8px 12px; background: var(--bg-sunken); border: 1px solid var(--border); border-left: 3px solid var(--wrong-text); border-radius: 6px; }
+.rmap-bad { font-weight: 600; }
+.rmap-bad::before { content: "\2717  "; color: var(--wrong-text); }
+.rmap-why { font-size: var(--fs-small); color: var(--rm-head); }
+.rmap-fix { font-size: var(--fs-small); }
+.rmap-fix::before { content: "\2713  Do: "; font-weight: 700; color: var(--correct-text); }
+.rmap-see { margin: 14px 0 0; padding-top: 10px; font-size: var(--fs-small); color: var(--rm-head); border-top: 1px solid var(--border); }
 @media print {
-  .rmap-chips, .rmap-hint { display: none; }
-  .rmap-concept { break-inside: avoid; }
+  .rmap-grid { display: block; height: auto; }
+  .rmap-explorer { max-height: none; }
+  .rmap-pane[hidden] { display: block; break-inside: avoid; }
+  .rmap-back { display: none; }
 }

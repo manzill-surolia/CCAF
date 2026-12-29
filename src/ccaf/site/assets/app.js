@@ -135,7 +135,8 @@
     filter.addEventListener("focus", reveal);
     // Esc clears the filter; Enter opens the first page still listed.
     filter.addEventListener("keydown", function (e) {
-      if (e.key === "Escape") { filter.value = ""; apply(); filter.blur(); }
+      // An input event, so every listener reruns (the Repo Map filters its tree on it).
+      if (e.key === "Escape") { filter.value = ""; filter.dispatchEvent(new Event("input")); filter.blur(); }
       if (e.key === "Enter") {
         var first = document.querySelector(".nav-link:not(.is-hidden)");
         if (first) first.click();
@@ -711,55 +712,92 @@
 
   /* ---------------------------------------------------------- repo map */
 
-  // The Repo Map (repo_map.py): a VS Code-style Explorer. A click on a row opens
-  // its pane in the editor; a click on an open folder that is already shown folds it.
+  // The Repo Map (repo_map.py): the left pane is the repo's Explorer, the middle the
+  // file picked. A click on a row opens its pane; a click on a folder already shown,
+  // or on a chevron, folds it.
   var rmap = document.querySelector(".rmap");
-  if (rmap) {
-    var rmapEditor = rmap.querySelector(".rmap-editor");
-    var rmapExplorer = rmap.querySelector(".rmap-explorer");
-    // Stacked (phone): the editor sits under the Explorer, so a pick scrolls to it.
-    var rmapStacked = function () { return getComputedStyle(rmapExplorer).borderRightWidth === "0px"; };
+  var rmapExplorer = rail && rail.querySelector(".rmap-explorer");
+  if (rmap && rmapExplorer) {
+    var rmapEach = function (sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); };
 
+    // Show pane `id`, light its row and open every folder above it. `scroll` brings the pane's top into view.
     var rmapShow = function (id, scroll) {
       var pane = id && document.getElementById(id);
       if (!pane || !pane.classList.contains("rmap-pane")) return false;
-      Array.prototype.forEach.call(rmap.querySelectorAll(".rmap-pane"), function (p) { p.hidden = p !== pane; });
-      Array.prototype.forEach.call(rmap.querySelectorAll(".is-sel, .is-parent"), function (el) {
-        el.classList.remove("is-sel", "is-parent");
-      });
-      var row = rmap.querySelector('.rmap-row[data-pane="' + id + '"]');
+      rmapEach(".rmap-pane", function (p) { p.hidden = p !== pane; });
+      rmapEach(".rmap-explorer .is-sel, .rmap-explorer .is-parent", function (el) { el.classList.remove("is-sel", "is-parent"); });
+      var row = rmapExplorer.querySelector('.rmap-row[data-pane="' + id + '"]');
       if (row) {
         row.classList.add("is-sel");
-        // Every folder above it opens; the nearest one's guide lines take the accent.
+        // The nearest folder's guide lines take the accent.
         var li = row.parentNode.parentNode.closest(".rmap-node");
         if (li) li.classList.add("is-parent");
         for (; li; li = li.parentNode.closest(".rmap-node")) {
           li.classList.add("is-open");
           li.firstElementChild.setAttribute("aria-expanded", "true");
         }
-        if (row.scrollIntoView && !rmapStacked()) row.scrollIntoView({ block: "nearest" });
+        // Keep the row in view inside the rail (the rail scrolls, not the page).
+        var r = row.getBoundingClientRect(), box = rail.getBoundingClientRect();
+        if (r.top < box.top || r.bottom > box.bottom) rail.scrollTop += r.top - box.top - rail.clientHeight / 3;
       }
-      rmapEditor.scrollTop = 0;
-      if (scroll && rmapStacked()) rmapEditor.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+      if (scroll) {
+        var top = rmap.getBoundingClientRect().top + window.pageYOffset - 70;
+        if (window.pageYOffset > top) window.scrollTo(0, top);
+      }
       return true;
     };
 
-    rmap.addEventListener("click", function (e) {
-      var back = e.target.closest(".rmap-back");
-      if (back) { rmapExplorer.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" }); return; }
+    rmapExplorer.addEventListener("click", function (e) {
       var row = e.target.closest(".rmap-row");
       if (!row) return;
       var li = row.parentNode;
-      var dir = li.classList.contains("is-dir");
-      // A folder already open and shown folds; a click on its chevron always toggles it.
-      if (dir && (e.target.closest(".rmap-chev") || row.classList.contains("is-sel"))) {
+      var chev = e.target.closest(".rmap-chev");
+      // A chevron, or a folder whose pane is already shown, folds or unfolds it and nothing else.
+      if (li.classList.contains("is-dir") && (chev || row.classList.contains("is-sel"))) {
+        li.classList.remove("is-reveal");
         var open = li.classList.toggle("is-open");
         row.setAttribute("aria-expanded", open ? "true" : "false");
-        if (e.target.closest(".rmap-chev")) return;
+        return;
       }
       rmapShow(row.getAttribute("data-pane"), true);
-      if (history.replaceState) history.replaceState(null, "", "#" + row.getAttribute("data-pane"));
+      // window.history: `history` in this IIFE is the assistant's chat history.
+      if (window.history.replaceState) window.history.replaceState(null, "", "#" + row.getAttribute("data-pane"));
+      closeDrawers();
     });
+
+    // Narrow screens: the Explorer is the menu drawer; the tab's Files button opens it.
+    rmap.addEventListener("click", function (e) {
+      if (e.target.closest(".rmap-back") && navDrawer) setOpen(navDrawer, true);
+    });
+
+    // The topbar filter narrows the Explorer by name; a match keeps the folders above it.
+    if (filter) {
+      filter.placeholder = "Filter files\u2026";
+      // The rows whose name holds the query; is-reveal shows a folder's list without changing the user's fold.
+      var rmapMatches = [];
+      filter.addEventListener("input", function () {
+        var q = filter.value.trim().toLowerCase();
+        rmapEach(".rmap-explorer .rmap-node", function (li) { li.hidden = !!q; li.classList.remove("is-reveal"); });
+        rmapMatches = [];
+        if (!q) return;
+        rmapEach(".rmap-explorer .rmap-row", function (row) {
+          if (row.querySelector(".rmap-name").textContent.toLowerCase().indexOf(q) === -1) return;
+          rmapMatches.push(row);
+          // A folder that matches shows everything in it.
+          Array.prototype.forEach.call(row.parentNode.querySelectorAll(".rmap-node"), function (n) { n.hidden = false; });
+          for (var li = row.parentNode; li; li = li.parentNode.closest(".rmap-node")) {
+            li.hidden = false;
+            if (li !== row.parentNode) li.classList.add("is-reveal");
+          }
+        });
+      });
+      // Enter opens the first file that matches (else the first folder), as Enter opens a page elsewhere.
+      filter.addEventListener("keydown", function (e) {
+        if (e.key !== "Enter" || !rmapMatches.length) return;
+        var file = rmapMatches.filter(function (r) { return !r.parentNode.classList.contains("is-dir"); })[0];
+        (file || rmapMatches[0]).click();
+      });
+    }
 
     var rmapHash = function () { return rmapShow(decodeURIComponent(location.hash.slice(1)), true); };
     window.addEventListener("hashchange", rmapHash);

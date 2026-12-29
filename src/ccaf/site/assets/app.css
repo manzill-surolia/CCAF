@@ -1871,22 +1871,18 @@ html:not(.js) .assess-bar, html:not(.js) .assess-result { display: none; }
   .ccer-topic { break-inside: avoid; }
 }
 
-/* repo_map.py: the example repo as VS Code's Explorer, and an editor pane for the file picked.
-   Rows 22px, 18px per level, a guide line and an elbow to every row (3:1 or more); text #20262d / #f3f5f8 at 450. */
-.rmap { container-type: inline-size; --rm-text: #20262d; --rm-head: #4a5460; --rm-guide: #848c98; --rm-step: 18px;
-  --rm-side: #f3f4f6; --rm-sel: #dfe3f8; --rm-row: 22px; }
-[data-theme="dark"] .rmap { --rm-text: #f3f5f8; --rm-head: #c3cad4; --rm-guide: #67717f; --rm-side: #181b21; --rm-sel: #2a2f48; }
-.rmap-grid { display: grid; grid-template-columns: minmax(0, 1fr); border: 1px solid var(--border-strong); border-radius: var(--radius); overflow: hidden; background: var(--surface); }
-.rmap-explorer { max-height: 62vh; overflow: auto; background: var(--rm-side); border-bottom: 1px solid var(--border-strong); }
-.rmap-editor { scroll-margin-top: calc(var(--topbar-h) + 8px); min-width: 0; }
-/* Side by side, both panes scrolling on their own, once the editor keeps room for code. */
-@container (min-width: 700px) {
-  .rmap-grid { grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); height: max(520px, calc(100vh - var(--topbar-h) - 120px)); }
-  .rmap-explorer { max-height: none; border-bottom: 0; border-right: 1px solid var(--border-strong); }
-  .rmap-editor { overflow: auto; }
-  .rmap-back { display: none; }
-}
-.rmap-ex-head { position: sticky; top: 0; z-index: 1; margin: 0; padding: 8px 12px 6px; font-size: var(--fs-tiny); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--rm-head); background: var(--rm-side); }
+/* repo_map.py: on this page the site's left pane is the example repo's Explorer (VS Code-like) and the middle column
+   the file picked. Rows 22px, 18px per level, a guide line and an elbow to every row (3:1 or more); text #20262d / #f3f5f8 at 450. */
+.rmap, #railLeft .rmap-explorer, .rmap-home { --rm-text: #20262d; --rm-head: #4a5460; --rm-guide: #848c98; --rm-step: 18px;
+  --rm-side: var(--bg-rail); --rm-sel: #dfe3f8; --rm-row: 22px; }
+[data-theme="dark"] .rmap, [data-theme="dark"] #railLeft .rmap-explorer, [data-theme="dark"] .rmap-home { --rm-text: #f3f5f8; --rm-head: #c3cad4; --rm-guide: #67717f; --rm-sel: #2a2f48; }
+#railLeft:has(.rmap-explorer) .rail-inner { padding: 14px 0 40px; }
+.rmap-home { display: inline-block; margin: 0 14px 10px; padding: 3px 11px; font-size: var(--fs-meta); font-weight: 600; color: var(--rm-head); text-decoration: none; border: 1px solid var(--border-strong); border-radius: 999px; }
+.rmap-home:hover { color: var(--accent-text); border-color: var(--accent); }
+.rmap-ex-head { margin: 0; padding: 4px 14px 6px; font-size: var(--fs-tiny); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--rm-head); }
+.rmap-editor { min-width: 0; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); }
+.rmap-back { display: none; }
+@media (max-width: 980px) { .rmap-back { display: inline-block; } }
 
 /* The tree. */
 .rmap-tree { margin: 0 0 8px; padding: 0; font-size: 13px; }
@@ -1902,9 +1898,9 @@ html:not(.js) .assess-bar, html:not(.js) .assess-result { display: none; }
 .rmap-row.is-sel { background: var(--rm-sel); }
 .rmap-row.is-sel::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--accent); }
 .rmap-chev { flex: none; width: 16px; height: 16px; color: var(--rm-head); transition: transform .12s; }
-.is-open > .rmap-row .rmap-chev { transform: rotate(90deg); }
+.is-open > .rmap-row .rmap-chev, .is-reveal > .rmap-row .rmap-chev { transform: rotate(90deg); }
 .rmap-chev-gap { flex: none; width: 16px; }
-.rmap-node:not(.is-open) > ul { display: none; }
+.rmap-node:not(.is-open):not(.is-reveal) > ul { display: none; }
 .rmap-name { flex: none; }
 .is-dir > .rmap-row .rmap-name { font-weight: 600; }
 .is-parent > .rmap-row .rmap-name { color: var(--accent-text); }
@@ -1912,8 +1908,8 @@ html:not(.js) .assess-bar, html:not(.js) .assess-result { display: none; }
 .rmap-ico { flex: none; display: inline-grid; width: 16px; height: 16px; color: #c08a2c; }
 [data-theme="dark"] .rmap-ico { color: #dcb67a; }
 .rmap-ico svg { width: 16px; height: 16px; }
-.rmap-ico .wide, .is-open > .rmap-row .rmap-ico .shut { display: none; }
-.is-open > .rmap-row .rmap-ico .wide { display: inline; }
+.rmap-ico .wide, .is-open > .rmap-row .rmap-ico .shut, .is-reveal > .rmap-row .rmap-ico .shut { display: none; }
+.is-open > .rmap-row .rmap-ico .wide, .is-reveal > .rmap-row .rmap-ico .wide { display: inline; }
 .rmap-badge { flex: none; display: inline-grid; place-items: center; min-width: 24px; height: 15px; padding: 0 2px; font: 700 .56rem/1 var(--mono); color: #fff; background: #5b6470; border-radius: 3px; }
 .rmap-badge[data-b="PY"] { background: #3b6fd4; }
 .rmap-badge[data-b="{}"] { background: #b7791f; }
@@ -1921,11 +1917,12 @@ html:not(.js) .assess-bar, html:not(.js) .assess-result { display: none; }
 .rmap-badge[data-b="TOML"] { background: #9a4a1c; }
 .rmap-badge[data-b="ENV"] { background: #15803d; }
 .rmap-badge[data-b="GIT"] { background: #c2410c; }
-.rmap-tree > li + li { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--border-strong); }
+#railLeft .rmap-tree > li + li { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--border-strong); }
 
 /* The editor: a tab, the path, then what you set up in that file. */
 .rmap-pane[hidden] { display: none; }
-.rmap-tab { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 7px; padding: 0 12px; height: 36px; background: var(--rm-side); border-bottom: 1px solid var(--border-strong); }
+/* Pinned flush under the top bar; the shadow fills the reading-progress strip and the rounded corners behind it. */
+.rmap-tab { position: sticky; top: var(--topbar-h); z-index: 2; border-radius: var(--radius) var(--radius) 0 0; box-shadow: 0 -2px 0 var(--bg), 0 -12px 0 var(--bg); display: flex; align-items: center; gap: 7px; padding: 0 12px; height: 36px; background: var(--rm-side); border-bottom: 1px solid var(--border-strong); }
 .rmap-tab-name { align-self: stretch; display: flex; align-items: center; margin: 0 0 -1px; padding: 0 2px; font: 600 13px var(--mono); color: var(--rm-text); border-bottom: 2px solid var(--accent); }
 .rmap-back { margin-left: auto; padding: 3px 10px; font: inherit; font-size: var(--fs-meta); font-weight: 600; color: var(--accent-text); background: var(--surface); border: 1px solid var(--accent); border-radius: 999px; cursor: pointer; }
 .rmap-crumbs { margin: 0; padding: 6px 18px; font-family: var(--mono); font-size: var(--fs-tiny); color: var(--rm-head); border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
@@ -1944,9 +1941,10 @@ html:not(.js) .assess-bar, html:not(.js) .assess-result { display: none; }
 .rmap-fix { font-size: var(--fs-small); }
 .rmap-fix::before { content: "\2713  Do: "; font-weight: 700; color: var(--correct-text); }
 .rmap-see { margin: 14px 0 0; padding-top: 10px; font-size: var(--fs-small); color: var(--rm-head); border-top: 1px solid var(--border); }
+/* Print: the Explorer (in the left pane, which print hides elsewhere) above the open file. */
 @media print {
-  .rmap-grid { display: block; height: auto; }
-  .rmap-explorer { max-height: none; }
-  .rmap-pane[hidden] { display: block; break-inside: avoid; }
-  .rmap-back { display: none; }
+  .layout:has(.rmap-explorer) { display: block; }
+  #railLeft:has(.rmap-explorer) { display: block !important; position: static; width: auto; height: auto; overflow: visible; border: 0; transform: none; visibility: visible; }
+  .rmap-home, .rmap-back { display: none; }
+  .rmap-tab { position: static; box-shadow: none; }
 }

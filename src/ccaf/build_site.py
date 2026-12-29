@@ -418,8 +418,10 @@ def render_nav(pages: list[dict], current: str | None) -> str:
             last_group = p["group"]
         cls = " is-current" if p["slug"] == current else ""
         href = code_href(p["slug"]) or (f'{p["slug"]}.html' if current else f'pages/{p["slug"]}.html')
+        # An id for each page whose left pane replaces this menu (code pages, the Repo Map): their back link lands here.
+        anchor = code_href(p["slug"]) or p["slug"] == repo_map.SLUG
         parts.append(
-            f'<li><a class="nav-link{cls}"{" id=" + chr(34) + "nav-" + p["slug"] + chr(34) if code_href(p["slug"]) else ""} href="{href}" '
+            f'<li><a class="nav-link{cls}"{" id=" + chr(34) + "nav-" + p["slug"] + chr(34) if anchor else ""} href="{href}" '
             f'data-search="{E((p["serial"] + " " + p["title"] + " " + p.get("search", "")).lower())}">'
             f'<span class="nav-serial">{E(p["serial"])}</span>'
             f'<span class="nav-title">{E(p["title"])}</span></a></li>'
@@ -1083,7 +1085,10 @@ def ccer_html(p: dict, pages: list[dict], nav: str, config: dict, ver: str) -> s
 def repo_map_html(p: dict, pages: list[dict], nav: str, config: dict, ver: str) -> str:
     """The Repo Map (repo_map.py) in the site frame."""
     link = lambda to: final_sheet.link_for(to, live_page, code_href)  # noqa: E731
-    return doc_shell(p, pages, nav, config, ver, "rmap-doc", *repo_map.render(p, repo_map.load(), link, ccer.load()["topics"]))
+    data = repo_map.load()
+    # This page only: the left pane holds the repo's Explorer in place of the menu, the middle the open file.
+    return doc_shell(p, pages, repo_map.rail(data), config, ver, "rmap-doc",
+                     *repo_map.render(p, data, link, ccer.load()["topics"]))
 
 
 def final_html(p: dict, pages: list[dict], nav: str, config: dict, ver: str) -> str:

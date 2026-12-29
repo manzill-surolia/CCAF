@@ -34,7 +34,7 @@ import associate  # noqa: E402  (the Associate exam's practice assessments)
 import course_merge  # noqa: E402  (the course guide: the home page's domain weights)
 import final_sheet  # noqa: E402  (the Final Cheat Sheet, last in the menu)
 import mindmap  # noqa: E402  (the whole exam on one map, before the Final Cheat Sheet)
-import ccer  # noqa: E402  (each topic in plain English, then Code, Configuration, Extensibility, Runtime)
+import ccer  # noqa: E402  (every concept: why, how it flows, build, configure, avoid, do)
 
 # Paths are resolved from this file, so the script works from any directory.
 HERE = Path(__file__).parent
@@ -1075,7 +1075,7 @@ def mindmap_html(p: dict, pages: list[dict], nav: str, config: dict, ver: str) -
 def ccer_html(p: dict, pages: list[dict], nav: str, config: dict, ver: str) -> str:
     """The CCER page (ccer.py) in the site frame."""
     link = lambda to: final_sheet.link_for(to, live_page, code_href)  # noqa: E731
-    return doc_shell(p, pages, nav, config, ver, "ccer", *ccer.render(p, ccer.load(), DOMAINS, link))
+    return doc_shell(p, pages, nav, config, ver, "ccer", *ccer.render(p, ccer.load(), DOMAINS, WORKFLOWS, link))
 
 
 def final_html(p: dict, pages: list[dict], nav: str, config: dict, ver: str) -> str:
@@ -1207,7 +1207,7 @@ def main() -> int:
         if p["group"] in (mindmap.GROUP, ccer.GROUP, final_sheet.GROUP):
             print(f'{p["group"].lower()}: {p["meta"]}')
     known = {final_sheet.task_tag(p["slug"]) for p in content if p["slug"].startswith("task-")}
-    for w in ccer.warnings(ccer.load(), known):
+    for w in ccer.warnings(ccer.load(), known, WORKFLOWS):
         print(f"  ccer warning: {w}")
     kinds = Counter(b["kind"] for p in content for b in p["blocks"])
     print(f"blocks: {sum(kinds.values())}  {dict(kinds)}")

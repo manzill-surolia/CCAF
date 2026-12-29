@@ -1328,6 +1328,1081 @@
           ]
         }
       ]
+    },
+    "ccer-agentic-loop": {
+      "title": "The agentic loop: run tools until end_turn",
+      "pages": [
+        "ccer-agentic-loop"
+      ],
+      "problem": "The model needs several tool results before it can answer, and only it knows when it has finished.",
+      "solution": "Call the API, run every requested tool, send the results back, and stop only when stop_reason is end_turn.",
+      "lanes": [
+        {
+          "label": "Each turn",
+          "steps": [
+            "Send messages and tools to the model",
+            "Read stop_reason on the reply",
+            "Append the assistant content unchanged",
+            "tool_use: run every tool_use block",
+            "Add one tool_result per tool_use_id",
+            "Go round with the longer history"
+          ],
+          "loop": true
+        },
+        {
+          "label": "Finish",
+          "steps": [
+            "end_turn: return the final text",
+            "max_tokens or refusal: its own branch",
+            "Turn guard fired: report, not done"
+          ]
+        },
+        {
+          "label": "Anti-pattern",
+          "steps": [
+            "Look for DONE in the reply text",
+            "Model says done before the last tool",
+            "Loop exits with the case half done"
+          ]
+        }
+      ]
+    },
+    "ccer-orchestration": {
+      "title": "Hub and spoke: the coordinator routes everything",
+      "pages": [
+        "ccer-orchestration"
+      ],
+      "problem": "One agent cannot research, check and write a cited report on a broad topic in one context.",
+      "solution": "A coordinator splits the topic, delegates to four subagents, reviews their reports and fills the gaps.",
+      "lanes": [
+        {
+          "label": "Coordinator plans",
+          "steps": [
+            "Map every area of the question",
+            "Pick only the subagents this query needs",
+            "Give each one a distinct subtopic"
+          ]
+        },
+        {
+          "label": "Subagents work",
+          "steps": [
+            "web-search finds published evidence",
+            "document-analysis reads the city PDFs",
+            "Each returns only its final report"
+          ]
+        },
+        {
+          "label": "Review and refine",
+          "steps": [
+            "Run synthesis on all findings",
+            "Read the open questions it lists",
+            "Send web-search the open questions",
+            "Run synthesis again on the new findings",
+            "No gaps left: call report-writer"
+          ],
+          "loop": true
+        },
+        {
+          "label": "Anti-pattern",
+          "steps": [
+            "Give three subagents greenery slices",
+            "Each subagent finishes its slice",
+            "Buildings, streets and cost never covered"
+          ]
+        }
+      ]
+    },
+    "ccer-subagents": {
+      "title": "Spawn subagents and hand over the full context",
+      "pages": [
+        "ccer-subagents"
+      ],
+      "problem": "A subagent sees only its own system prompt and the brief written for it.",
+      "solution": "Define each subagent once, start independent ones in one reply, and pass findings as structured records.",
+      "lanes": [
+        {
+          "label": "Define once",
+          "steps": [
+            "Write description, prompt and tools",
+            "Give the coordinator the Agent tool",
+            "Deny Agent(fork) to keep briefs clean"
+          ]
+        },
+        {
+          "label": "Spawn in parallel",
+          "steps": [
+            "Emit several Agent calls in one reply",
+            "Each web-search gets one area",
+            "All run at once in fresh contexts"
+          ]
+        },
+        {
+          "label": "Hand over",
+          "steps": [
+            "Collect findings as JSON records",
+            "Keep claim, url and published apart",
+            "Put every finding in the synthesis brief",
+            "synthesis checks figures with verify_fact"
+          ]
+        },
+        {
+          "label": "Anti-pattern",
+          "steps": [
+            "Assume synthesis saw the searches",
+            "Brief says use the findings above",
+            "Report has claims with no source"
+          ]
+        }
+      ]
+    },
+    "ccer-enforcement": {
+      "title": "Gate the refund in code, hand over with a full note",
+      "pages": [
+        "ccer-enforcement"
+      ],
+      "problem": "Instructions in the prompt make verification likely, not certain.",
+      "solution": "A PreToolUse hook blocks lookup_order and process_refund until get_customer has verified the order's owner.",
+      "lanes": [
+        {
+          "label": "Verify first",
+          "steps": [
+            "Model calls get_customer with the email",
+            "PostToolUse hook reads the result",
+            "One match by email: record the ID"
+          ]
+        },
+        {
+          "label": "Gate the call",
+          "steps": [
+            "Model calls lookup_order or process_refund",
+            "PreToolUse hook checks verified IDs",
+            "Not verified: deny, name the next step",
+            "Verified and under the limit: allow"
+          ]
+        },
+        {
+          "label": "Hand over",
+          "steps": [
+            "Over the limit: deny, say escalate",
+            "Model calls escalate_to_human",
+            "Fill ID, reason, cause, amount, action"
+          ]
+        },
+        {
+          "label": "Anti-pattern",
+          "steps": [
+            "Say verify first more firmly",
+            "Model now and then skips the check",
+            "Money goes to an unverified caller"
+          ]
+        }
+      ]
+    },
+    "ccer-hooks": {
+      "title": "A $780 refund meets a PreToolUse hook",
+      "pages": [
+        "ccer-hooks"
+      ],
+      "problem": "A refund cap written only in the prompt is followed most of the time, not every time.",
+      "solution": "A PreToolUse hook checks every process_refund call in code and denies any over the cap.",
+      "lanes": [
+        {
+          "label": "Verified from results",
+          "steps": [
+            "Model calls get_customer",
+            "Tool returns the customer's match",
+            "PostToolUse records the verified ID"
+          ]
+        },
+        {
+          "label": "Before the refund runs",
+          "steps": [
+            "Customer wants the chair refunded",
+            "Model calls process_refund",
+            "PreToolUse adds what was already paid",
+            "Over the cap, so the hook denies",
+            "Model reads the reason",
+            "Model calls escalate_to_human"
+          ]
+        },
+        {
+          "label": "Anti-pattern",
+          "steps": [
+            "Cap written only in the prompt",
+            "Model skips it on some turns",
+            "Over-cap refund is paid out",
+            "Refund reversed by hand later"
+          ]
+        }
+      ]
+    },
+    "ccer-sessions": {
+      "title": "Resume, start fresh or fork the Depot session",
+      "pages": [
+        "ccer-sessions"
+      ],
+      "problem": "A saved session holds old tool results that may no longer match the code.",
+      "solution": "Resume when most of it still holds, start fresh when much changed, and fork to compare ideas.",
+      "lanes": [
+        {
+          "label": "Resume",
+          "steps": [
+            "Session one reads the modules",
+            "Store the session_id",
+            "Colleague fixes return_fee",
+            "Resume and name the changed file",
+            "Agent rereads only that file"
+          ]
+        },
+        {
+          "label": "Start fresh",
+          "steps": [
+            "Most files have changed",
+            "Write a structured summary",
+            "New query with summary and files",
+            "Agent works from current code"
+          ]
+        },
+        {
+          "label": "Fork",
+          "steps": [
+            "Pick the baseline session",
+            "Fork once per idea",
+            "Each fork gets its own ID",
+            "Compare the two answers"
+          ]
+        },
+        {
+          "label": "Anti-pattern",
+          "steps": [
+            "Resume after a big refactor",
+            "Ask it to note any changes",
+            "Old tool results stay in context",
+            "Agent quotes code that is gone"
+          ]
+        }
+      ]
+    },
+    "ccer-tool-design": {
+      "title": "How the model picks search_web or read_document",
+      "pages": [
+        "ccer-tool-design"
+      ],
+      "problem": "Two tools with vague, overlapping descriptions let the model pick the wrong source with no error.",
+      "solution": "Each description states purpose, input, output and when to use the sibling tool instead.",
+      "lanes": [
+        {
+          "label": "Selection",
+          "steps": [
+            "Model reads names and descriptions",
+            "Matches the request to one tool",
+            "Sends tool_use with valid input",
+            "Tool returns what it promised"
+          ]
+        },
+        {
+          "label": "Fixing misroutes",
+          "steps": [
+            "Log which tool answered each request",
+            "Spot the misroutes",
+            "Rewrite names and descriptions",
+            "Reword prompt verbs that echo names",
+            "Add input_examples only if needed"
+          ]
+        },
+        {
+          "label": "Anti-pattern",
+          "steps": [
+            "Both tools find information",
+            "search_web runs for a city PDF",
+            "Valid call, wrong source",
+            "Report cites the wrong figure"
+          ]
+        }
+      ]
+    },
+    "ccer-structured-errors": {
+      "title": "A failed lookup_order call, read by the agent",
+      "pages": [
+        "ccer-structured-errors"
+      ],
+      "problem": "A bare failure message hides whether to retry, fix the input, explain or stop.",
+      "solution": "The tool returns the error flag with a category, a retry flag and a message the agent acts on.",
+      "lanes": [
+        {
+          "label": "Transient",
+          "steps": [
+            "Order system times out",
+            "isRetryable is true",
+            "Send the same call once more",
+            "Stop when the retry cap is hit"
+          ],
+          "loop": true
+        },
+        {
+          "label": "Validation",
+          "steps": [
+            "Order number is malformed",
+            "isRetryable is false",
+            "Ask the customer for the number"
+          ]
+        },
+        {
+          "label": "Business or permission",
+          "steps": [
+            "Refund is past the return window",
+            "Explain the rule kindly",
+            "Order belongs to someone else",
+            "Stop and share no details"
+          ]
+        },
+        {
+          "label": "Anti-pattern",
+          "steps": [
+            "Every failure says failed",
+            "Agent retries a policy block",
+            "Or escalates a short timeout",
+            "Customer waits for nothing"
+          ]
+        }
+      ]
+    },
+    "ccer-tool-choice": {
+      "title": "Choosing tools and forcing a record",
+      "pages": [
+        "ccer-tool-choice"
+      ],
+      "problem": "On auto the model can answer in prose, so a document leaves no record.",
+      "solution": "Give each request only its record tools, then force or check the call.",
+      "lanes": [
+        {
+          "label": "Pick the toolset",
+          "steps": [
+            "Give only the record tools",
+            "Write a clear description for each",
+            "Leave web and file tools out"
+          ]
+        },
+        {
+          "label": "Choose how firm",
+          "steps": [
+            "Some call required, send any",
+            "One tool must run first, name it",
+            "After that first call, go back to auto",
+            "Model rejects forcing, keep auto",
+            "Ask for the tool in the user message"
+          ]
+        },
+        {
+          "label": "Check each reply",
+          "steps": [
+            "Read stop_reason",
+            "tool_use means a record arrived",
+            "end_turn means prose, retry firmer",
+            "Store the tool input as the record"
+          ],
+          "loop": true
+        },
+        {
+          "label": "Anti-pattern",
+          "steps": [
+            "Keep auto and trust the prompt",
+            "Model replies with a polite sentence",
+            "Ledger gets no record"
+          ]
+        }
+      ]
+    },
+    "ccer-mcp": {
+      "title": "From .mcp.json to a find_callers call",
+      "pages": [
+        "ccer-mcp"
+      ],
+      "problem": "Built-in tools cannot follow Depot's old names or read GitHub issues.",
+      "solution": "Shared MCP servers add those tools, with secrets filled in per machine.",
+      "lanes": [
+        {
+          "label": "Start-up",
+          "steps": [
+            "Read .mcp.json and ~/.claude.json",
+            "Ask to approve the project servers",
+            "Expand ${GITHUB_PAT} from the environment",
+            "Spawn code-index over stdio",
+            "Connect GitHub over HTTP",
+            "List each server's tools and resources"
+          ]
+        },
+        {
+          "label": "Each question",
+          "steps": [
+            "Engineer asks who calls shipping_fee",
+            "Tool search finds find_callers",
+            "Call mcp__code-index__find_callers",
+            "Server walks Depot's syntax tree",
+            "Result returns as a tool_result"
+          ],
+          "loop": true
+        },
+        {
+          "label": "Anti-pattern",
+          "steps": [
+            "Paste the token into .mcp.json",
+            "Commit and push",
+            "Token sits in every clone and history"
+          ]
+        }
+      ]
+    },
+    "ccer-built-in-tools": {
+      "title": "Find, read, edit and test in Depot",
+      "pages": [
+        "ccer-built-in-tools"
+      ],
+      "problem": "Reading everything up front fills the context with code that never matters.",
+      "solution": "Search first, read only what matches, edit a unique anchor, then test.",
+      "lanes": [
+        {
+          "label": "Find",
+          "steps": [
+            "Grep contents for shipping_fee",
+            "Read compat.py, which re-exports it",
+            "Grep for calc, price_it and get_rate"
+          ]
+        },
+        {
+          "label": "Read and edit",
+          "steps": [
+            "Read only the files Grep listed",
+            "Edit with a unique old_string",
+            "Not unique, add nearby lines",
+            "No unique anchor, Read then Write"
+          ]
+        },
+        {
+          "label": "Verify",
+          "steps": [
+            "Run the tests with Bash",
+            "Read the failure",
+            "Edit again until the tests pass"
+          ],
+          "loop": true
+        },
+        {
+          "label": "Anti-pattern",
+          "steps": [
+            "Read every file up front",
+            "Context fills with unrelated code",
+            "Slow, costly, still misses aliases"
+          ]
+        }
+      ]
+    },
+    "ccer-claude-md": {
+      "title": "How Claude Code loads the CLAUDE.md layers",
+      "pages": [
+        "ccer-claude-md"
+      ],
+      "problem": "Every session starts blank, and a rule in the wrong file never reaches the team.",
+      "solution": "Layer the files so each rule loads for the right people and the right files.",
+      "lanes": [
+        {
+          "label": "At launch",
+          "steps": [
+            "Load the managed policy file",
+            "Load ~/.claude/CLAUDE.md",
+            "Load ./CLAUDE.md and its imports",
+            "Append CLAUDE.local.md after it",
+            "Load rules that have no paths",
+            "Send them as a user message"
+          ]
+        },
+        {
+          "label": "On demand",
+          "steps": [
+            "Model opens a file in legacy/",
+            "Load legacy/CLAUDE.md",
+            "Model opens orders.test.ts",
+            "Load testing.md, its paths match"
+          ],
+          "loop": true
+        },
+        {
+          "label": "Anti-pattern",
+          "steps": [
+            "Team rule in a personal CLAUDE.md",
+            "Only Priya's sessions see it",
+            "Tom's code misses the standard"
+          ]
+        }
+      ]
+    },
+    "ccer-commands-skills": {
+      "title": "From a typed command to a finished skill run",
+      "pages": [
+        "ccer-commands-skills"
+      ],
+      "problem": "Team jobs are retyped by hand, and noisy ones flood the main chat.",
+      "solution": "Save each job once as a command or skill, and fork the noisy ones.",
+      "lanes": [
+        {
+          "label": "Developer types it",
+          "steps": [
+            "Type /pr-check src/api security",
+            "Fill $ARGUMENTS into the text",
+            "Run the !git diff line first",
+            "Model follows the checklist",
+            "Report one line per problem"
+          ]
+        },
+        {
+          "label": "Model starts it",
+          "steps": [
+            "See skill names and descriptions",
+            "Match a question about legacy/",
+            "Call the Skill tool",
+            "Fork a subagent for map-legacy",
+            "Return only the short map"
+          ]
+        },
+        {
+          "label": "Anti-pattern",
+          "steps": [
+            "Paste the scan steps into CLAUDE.md",
+            "Load them in every session",
+            "Run the scan in the main chat",
+            "Findings lost under file listings"
+          ]
+        }
+      ]
+    },
+    "ccer-path-rules": {
+      "title": "How a scoped rule joins the context",
+      "pages": [
+        "ccer-path-rules"
+      ],
+      "problem": "Standards loaded at start crowd the context with rules that do not apply.",
+      "solution": "Tag each rule with globs, so it loads only when a matching file is opened.",
+      "lanes": [
+        {
+          "label": "Session start",
+          "steps": [
+            "Load CLAUDE.md",
+            "Load security.md, which has no paths",
+            "Leave scoped rules on disk"
+          ]
+        },
+        {
+          "label": "Model opens a file",
+          "steps": [
+            "Read src/web/ParcelCard.test.tsx",
+            "Match the testing and React globs",
+            "Strip the frontmatter",
+            "Add testing and React rules to context"
+          ]
+        },
+        {
+          "label": "Anti-pattern",
+          "steps": [
+            "Import rule files with @ in CLAUDE.md",
+            "Every rule loads at launch",
+            "The paths globs are ignored",
+            "Context is no smaller"
+          ]
+        }
+      ]
+    },
+    "ccer-plan-mode": {
+      "title": "Plan, approve, then build",
+      "pages": [
+        "ccer-plan-mode"
+      ],
+      "problem": "Editing before the open choices are settled causes rework across many files.",
+      "solution": "Plan without edits, approve the plan, then switch to direct execution.",
+      "lanes": [
+        {
+          "label": "Plan mode",
+          "steps": [
+            "Start with --permission-mode plan",
+            "Read code, no file edits",
+            "Send discovery to Explore",
+            "Write the plan",
+            "Call ExitPlanMode"
+          ]
+        },
+        {
+          "label": "Developer review",
+          "steps": [
+            "Open the plan with Ctrl+G",
+            "Settle memory or Redis",
+            "Approve, or keep planning"
+          ],
+          "loop": true
+        },
+        {
+          "label": "Direct execution",
+          "steps": [
+            "Approval switches the permission mode",
+            "Edit the files in the plan",
+            "Run the tests"
+          ]
+        },
+        {
+          "label": "Anti-pattern",
+          "steps": [
+            "Start a many-file change directly",
+            "Find the coupling by breaking it",
+            "Redo the work"
+          ]
+        }
+      ]
+    },
+    "ccer-refinement": {
+      "title": "Interview, examples, tests, then fix in rounds",
+      "pages": [
+        "ccer-refinement"
+      ],
+      "problem": "Prose specs are read unevenly, and fixes collide when sent one at a time.",
+      "solution": "Agree the cases first, test them, and return failures as input, expected and actual.",
+      "lanes": [
+        {
+          "label": "Before any code",
+          "steps": [
+            "State the idea, ask for questions",
+            "Answer the comma and unit questions",
+            "Add real input and output pairs",
+            "Write edge-case tests yourself"
+          ]
+        },
+        {
+          "label": "Each round",
+          "steps": [
+            "Model writes parse_weight",
+            "Run the tests",
+            "Collect only the failures",
+            "Send input, expected and actual",
+            "Stop when every test passes"
+          ],
+          "loop": true
+        },
+        {
+          "label": "Anti-pattern",
+          "steps": [
+            "Fix the comma in one message",
+            "Fix capital units in another",
+            "Each fix ignores the other",
+            "The edge case is still wrong"
+          ]
+        }
+      ]
+    },
+    "ccer-ci-cd": {
+      "title": "A pull request review that runs with nobody watching",
+      "pages": [
+        "ccer-ci-cd"
+      ],
+      "problem": "A plain claude call in CI opens a chat that waits until the runner times out.",
+      "solution": "Run claude -p with a schema and caps, then let a gate script decide from the JSON.",
+      "lanes": [
+        {
+          "label": "Pipeline job",
+          "steps": [
+            "Push to the pull request",
+            "Check out code and build the diff",
+            "Run claude -p with schema and caps",
+            "Write the JSON envelope to review.json",
+            "Gate checks subtype and is_error",
+            "Pass, warn or block the merge"
+          ]
+        },
+        {
+          "label": "Next push",
+          "steps": [
+            "Load the earlier findings",
+            "Ask for new or still open issues",
+            "Post only what changed"
+          ],
+          "loop": true
+        },
+        {
+          "label": "Anti-pattern",
+          "steps": [
+            "Run claude without -p",
+            "Session waits for a reply",
+            "Runner hits its timeout",
+            "No findings and no verdict"
+          ]
+        }
+      ]
+    },
+    "ccer-prompt-criteria": {
+      "title": "From a vague prompt to consistent findings",
+      "pages": [
+        "ccer-prompt-criteria"
+      ],
+      "problem": "Words like be conservative leave the model to guess what matters, so noise buries real bugs.",
+      "solution": "Write report and skip categories, define each severity with code, and add a few worked examples.",
+      "lanes": [
+        {
+          "label": "Write the rules",
+          "steps": [
+            "List what to report",
+            "List what to skip",
+            "Define each severity with code",
+            "Add hard cases with their reasons"
+          ]
+        },
+        {
+          "label": "Each review",
+          "steps": [
+            "Load rules into the system prompt",
+            "Model reviews the diff",
+            "Categories limited by an enum",
+            "Same change gets the same verdict"
+          ]
+        },
+        {
+          "label": "Tune",
+          "steps": [
+            "Track dismissed findings",
+            "Find the noisiest category",
+            "Pause it in the enum",
+            "Add a do-not-flag example",
+            "Turn the category back on"
+          ],
+          "loop": true
+        },
+        {
+          "label": "Anti-pattern",
+          "steps": [
+            "Prompt says be conservative",
+            "Filter on self-rated confidence",
+            "Style nits still get through",
+            "Developers ignore real bugs"
+          ]
+        }
+      ]
+    },
+    "ccer-structured-output": {
+      "title": "From a loose document to a typed record",
+      "pages": [
+        "ccer-structured-output"
+      ],
+      "problem": "A free-text reply has to be cut up by hand and can break the parser.",
+      "solution": "Give the model a strict tool schema and read the call's input as data.",
+      "lanes": [
+        {
+          "label": "Define",
+          "steps": [
+            "Describe fields in input_schema",
+            "Set strict and additionalProperties",
+            "Make absent values nullable",
+            "Add other and unclear enum values"
+          ]
+        },
+        {
+          "label": "Call",
+          "steps": [
+            "Send document with the record tools",
+            "Model calls one record tool",
+            "Check stop_reason is tool_use",
+            "Read block.input as a dict"
+          ]
+        },
+        {
+          "label": "Use",
+          "steps": [
+            "Map the tool name to a type",
+            "Run sum and date checks in code",
+            "Pass the record to the ledger"
+          ]
+        },
+        {
+          "label": "Anti-pattern",
+          "steps": [
+            "Ask for JSON in the prompt",
+            "Parse the reply text",
+            "Extra prose breaks the parser",
+            "Ledger import fails"
+          ]
+        }
+      ]
+    },
+    "ccer-validation-retry": {
+      "title": "Check, retry with the error, or hand to a person",
+      "pages": [
+        "ccer-validation-retry"
+      ],
+      "problem": "A schema-valid record can still carry a misread total or a bad date.",
+      "solution": "Check meaning in code, retry with the exact error, and stop when a retry cannot help.",
+      "lanes": [
+        {
+          "label": "Check",
+          "steps": [
+            "Extract with the strict tool",
+            "Run validate on the record",
+            "Split fixable errors from gaps",
+            "Send a clean record to the ledger"
+          ]
+        },
+        {
+          "label": "Retry",
+          "steps": [
+            "Send document, failed record, errors",
+            "Model rereads and corrects",
+            "Validate again",
+            "Stop at the retry limit"
+          ],
+          "loop": true
+        },
+        {
+          "label": "Escalate",
+          "steps": [
+            "Same errors come back twice",
+            "Value absent from the document",
+            "Two figures contradict",
+            "Route to a person with reasons"
+          ]
+        },
+        {
+          "label": "Anti-pattern",
+          "steps": [
+            "Resend the same request",
+            "Model repeats the misread",
+            "Or invents a missing value",
+            "Bad record reaches the ledger"
+          ]
+        }
+      ]
+    },
+    "ccer-batch": {
+      "title": "Nightly extraction through the Message Batches API",
+      "pages": [
+        "ccer-batch"
+      ],
+      "problem": "Hundreds of documents need records by morning, at full price one call at a time.",
+      "solution": "Send them as one batch keyed by document id, then resend only the failures.",
+      "lanes": [
+        {
+          "label": "Submit",
+          "steps": [
+            "Build one request per document",
+            "Set custom_id to the document id",
+            "Send the list with batches.create"
+          ]
+        },
+        {
+          "label": "Wait",
+          "steps": [
+            "Retrieve the batch",
+            "Read processing_status",
+            "Sleep, then poll again"
+          ],
+          "loop": true
+        },
+        {
+          "label": "Match and retry",
+          "steps": [
+            "Stream the results in any order",
+            "Join each result on custom_id",
+            "Find each failure and its cause",
+            "Split a too-long document into pages",
+            "Resend only the failed custom_ids"
+          ]
+        },
+        {
+          "label": "Anti-pattern",
+          "steps": [
+            "Batch the pre-merge check",
+            "Developer waits up to a day",
+            "Match results by list position",
+            "Records land on the wrong document"
+          ]
+        }
+      ]
+    },
+    "ccer-multi-pass-review": {
+      "title": "Per-file passes, a cross-file pass, then a fresh check",
+      "pages": [
+        "ccer-multi-pass-review"
+      ],
+      "problem": "A self-review of a multi-file push misses bugs and contradicts itself.",
+      "solution": "Fresh reviewer runs: one per file, one across files, then an independent check.",
+      "lanes": [
+        {
+          "label": "Per-file pass",
+          "steps": [
+            "Pick the next changed file",
+            "Send it alone with one_file.md",
+            "Collect its local findings"
+          ],
+          "loop": true
+        },
+        {
+          "label": "Cross-file pass",
+          "steps": [
+            "Send all files with across_files.md",
+            "Follow the data between files",
+            "Report only two-file problems"
+          ]
+        },
+        {
+          "label": "Merge and verify",
+          "steps": [
+            "Drop repeats by file, line, category",
+            "Fresh run tries to disprove each claim",
+            "Keep verdicts with a confidence",
+            "Post the findings on the pull request"
+          ]
+        },
+        {
+          "label": "Anti-pattern",
+          "steps": [
+            "Same session reviews its own code",
+            "Its reasoning is still in context",
+            "Subtle bugs pass as intended"
+          ]
+        }
+      ]
+    },
+    "ccer-context": {
+      "title": "Case facts first, trimmed tool results, new message last",
+      "pages": [
+        "ccer-context"
+      ],
+      "problem": "A long support case buries exact amounts mid-history and fills context with noise.",
+      "solution": "Code trims each tool result, copies exact values into case facts, and sends them first.",
+      "lanes": [
+        {
+          "label": "Each tool result",
+          "steps": [
+            "Receive the lookup_order result",
+            "Keep the five return fields",
+            "Copy exact values into case facts"
+          ],
+          "loop": true
+        },
+        {
+          "label": "Each request",
+          "steps": [
+            "Put the case-facts block first",
+            "Add a short recap of the talk",
+            "Put the new message last",
+            "Check ids and amounts in the answer"
+          ]
+        },
+        {
+          "label": "Long exploration",
+          "steps": [
+            "Delegate noisy reads to a subagent",
+            "Get back a short structured summary",
+            "Write findings to a scratchpad file",
+            "Compact only output you are done with"
+          ]
+        },
+        {
+          "label": "Anti-pattern",
+          "steps": [
+            "Summarise the history every few turns",
+            "The exact amount turns vague",
+            "Agent quotes the wrong refund"
+          ]
+        }
+      ]
+    },
+    "ccer-escalation": {
+      "title": "When the support agent hands a case to a person",
+      "pages": [
+        "ccer-escalation"
+      ],
+      "problem": "Mood and self-rated confidence are poor signals, so the agent hands over too often or too late.",
+      "solution": "Explicit triggers in the prompt, backed by hooks and code, decide when `escalate_to_human` runs.",
+      "lanes": [
+        {
+          "label": "Trigger met",
+          "steps": [
+            "Person asked, policy silent, or stuck",
+            "Pick the matching reason value",
+            "Write root_cause and recommended_action",
+            "Call escalate_to_human",
+            "Give the customer the ticket_id"
+          ]
+        },
+        {
+          "label": "Angry but simple",
+          "steps": [
+            "Acknowledge the frustration",
+            "Verify with get_customer",
+            "Check the order with lookup_order",
+            "Refund with process_refund"
+          ]
+        },
+        {
+          "label": "Name matches twice",
+          "steps": [
+            "get_customer returns two Rohan Mehtas",
+            "Ask for the account email",
+            "Look the customer up by email",
+            "Act on the one verified customer"
+          ]
+        },
+        {
+          "label": "Anti-pattern",
+          "steps": [
+            "Sentiment score flags anger",
+            "Escalate a simple in-policy refund",
+            "Person redoes the same lookups",
+            "First-contact resolution falls"
+          ]
+        }
+      ]
+    },
+    "ccer-provenance": {
+      "title": "How a claim keeps its source from search to report",
+      "pages": [
+        "ccer-provenance"
+      ],
+      "problem": "Summaries between subagents drop the link from each claim to its source, and conflicts get smoothed over.",
+      "solution": "Every claim travels as a record with its source, code checks it, and synthesis keeps both sides of a conflict.",
+      "lanes": [
+        {
+          "label": "Subagents report",
+          "steps": [
+            "Search the web or read documents",
+            "Return one record per claim",
+            "Attach url, published date, excerpt",
+            "Add measure, value, year and method"
+          ]
+        },
+        {
+          "label": "Code checks",
+          "steps": [
+            "Look up the source by url",
+            "Match the published date",
+            "Find the excerpt word for word",
+            "Drop and count failed findings",
+            "Compare findings of one measure"
+          ]
+        },
+        {
+          "label": "Synthesis",
+          "steps": [
+            "Draft established and contested points",
+            "Keep one position per finding",
+            "Code checks both sides are kept",
+            "Send the draft back with its problems"
+          ],
+          "loop": true
+        },
+        {
+          "label": "Anti-pattern",
+          "steps": [
+            "Subagent returns a prose summary",
+            "One sources list for the batch",
+            "Average the two cooling figures",
+            "Report states a number nobody found"
+          ]
+        }
+      ]
     }
   }
 }

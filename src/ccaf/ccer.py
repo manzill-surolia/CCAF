@@ -1,21 +1,24 @@
-"""CCER: each core CCAF topic in plain English, then its setup in four lenses.
+"""CCER: every core CCAF concept explained as why, build, configure, avoid.
 
 Published at /CCAF/ccer, listed in the left menu and on the home page as its
-own group, between the Mindmap and the Final Cheat Sheet. Per topic card:
+own group, between the Mindmap and the Final Cheat Sheet. Each concept card,
+top to bottom:
 
-1. In plain English: a short story set in one of the exam's six scenarios
-   (the customer support agent most often), in simple words, no code.
-2. Setup, as four lenses, each a short narrative and a snippet of two lines
-   at most:
-     Code           the API and SDK lines that do it
-     Configuration  where it is set (CLAUDE.md, settings, tool_choice, ...)
-     Extensibility  how hooks, MCP, skills and subagents extend it
-     Runtime        what happens live: turns, context, errors, cost
+1. Why you need it: the problem, shown in one of the exam's scenarios.
+2. How it flows: an animated diagram (the Mindmap's flows, from
+   content/workflows.json, page "ccer-<id>").
+3. What it is: the parts and the choices.
+4. Build it: how to do it in code, with a snippet.
+5. Configure it: which file, where it is saved, what goes in it.
+6. What happens when it runs.
+7. Anti-patterns to avoid: mistake, why it fails, the fix.
+8. Do this: the right way, the exam's answer.
 
-The text is content/ccer.json (one source of truth); each topic names the
-task statements it serves, and its chips open their code pages. build_site.py
-calls page() to add the page, render() to draw its body in the frame it
-shares with the Mindmap (doc_shell) and warnings() for the build report.
+The name keeps the four aspects in mind (Code, Configuration, Extensibility,
+Runtime) without making them the headings. The text is content/ccer.json
+(one source of truth). build_site.py calls page() to add the page, render()
+to draw its body in the frame it shares with the Mindmap (doc_shell) and
+warnings() for the build report.
 """
 
 from __future__ import annotations
@@ -27,6 +30,7 @@ from pathlib import Path
 from typing import Callable
 
 from final_sheet import domain_of, scenarios
+from mindmap import render_flows
 
 HERE = Path(__file__).parent
 DATA = HERE / "content" / "ccer.json"
@@ -35,39 +39,55 @@ TASKS = HERE.parent / "ccaf-live" / "tasks.json"
 
 GROUP = "CCER"
 SLUG = "ccer"
-LENSES = ("code", "config", "ext", "runtime")
-SNIPPET_LINES = 2
+SNIPPET_LINES = 6
 SNIPPET_WIDTH = 100
-PLAIN_SENTENCES = (3, 5)
+TABLE_COLUMNS = ("What", "File or command", "Scope")
 # A run this long shared with the guide counts as copying it (the rule concepts.json follows).
 COPY_RUN = 8
 
-# Where a task's chip leads: "task-1-1" -> its code page's address, or None.
+# The bullet lists of a card, in the order they are drawn: key, heading, (fewest, most) bullets.
+LISTS = {
+    "why": ("Why you need it", (2, 3)),
+    "what": ("What it is", (2, 5)),
+    "runtime": ("What happens when it runs", (2, 3)),
+    "do": ("Do this", (2, 4)),
+}
+# The two sections that hold code: key, heading.
+CODE_PARTS = {"build": "Build it", "configure": "Configure it"}
+AVOID = ("Anti-patterns to avoid", (2, 4))
+
+# Where a chip leads: "task-1-1" / "scenario-1" -> its code page's address, or None.
 Link = Callable[[str], "str | None"]
-# One topic as content/ccer.json holds it.
-#   id, title       the card's anchor and heading
-#   tasks           the task tags it serves, "1.1"
-#   scenario        the exam scenario (1-6) its story is set in
-#   plain           the plain-English story
-#   code ... runtime  {text, snippet: [<= 2 lines], lang}
+# One concept as content/ccer.json holds it.
+#   id, title, tasks   the card's anchor, heading and task tags ("1.1")
+#   scenario           the exam scenario (1-6) its "why" is set in
+#   why, what, runtime, do        lists of bullets
+#   build, configure   {points: [..], snippet: [<= 6 lines], lang, table?: [[what, file, scope]]}
+#   avoid              [{mistake, why, fix}]
 Topic = dict
+# workflow id -> its spec (ccaf_content.load_workflows)
+Workflows = dict[str, dict]
 
 E = lambda s: html.escape(s, quote=False)  # noqa: E731
 A = lambda s: html.escape(s, quote=True)  # noqa: E731
 INLINE_CODE = re.compile(r"`([^`]+)`")
-SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z])")
 
 
 def load() -> dict:
     """content/ccer.json, or an empty page when the file is missing."""
     if not DATA.exists():
-        return {"about": "", "lenses": {}, "topics": []}
+        return {"about": "", "topics": []}
     return json.loads(DATA.read_text(encoding="utf-8"))
 
 
 def task_slug(tag: str) -> str:
     """ "1.5" -> task-1-5."""
     return "task-" + tag.replace(".", "-")
+
+
+def flow_page(t: Topic) -> str:
+    """The `pages` entry in content/workflows.json that puts a flow on this card."""
+    return f'ccer-{t["id"]}'
 
 
 # ---------------------------------------------------------------- the page dict
@@ -77,29 +97,31 @@ def page(data: dict, domains: dict[int, str], index: int) -> dict:
     """The page as build_site lists it. `blocks` hold its text as plain blocks, so "Ask about this page" can read it."""
     topics = data["topics"]
     n_tasks = len({t for topic in topics for t in topic["tasks"]})
+    n_avoid = sum(len(t["avoid"]) for t in topics)
     return {
-        "index": index, "serial": "CCER", "title": "Code, Configuration, Extensibility, Runtime",
+        "index": index, "serial": "CCER", "title": "Every concept: why, build, configure, avoid",
         "group": GROUP, "slug": SLUG, "sort": (12, 5),
         "source": {"book": "content", "sheet": "ccer.json"},
         "blocks": _blocks(topics), "workflows": [],
-        "meta": f"{len(topics)} topics \u00b7 {len(topics) * len(LENSES)} lenses \u00b7 {n_tasks} tasks",
-        "search": "ccer code configuration extensibility runtime plain english setup mcp subagents hooks loop "
-                  "errors skills claude.md tool_choice batch context",
+        "meta": f"{len(topics)} concepts \u00b7 {n_avoid} anti-patterns \u00b7 {n_tasks} tasks",
+        "search": "ccer concepts why build configure anti-patterns mcp subagents hooks agentic loop errors skills "
+                  "claude.md tool_choice batch context sdk settings",
     }
 
 
-def _blocks(topics: list[Topic]) -> list[dict]:
-    def text(lines: list[str]) -> dict:
-        return {"kind": "prose", "rows": [], "lines": lines}
-
-    out = []
-    for t in topics:
-        lines = [f'{t["title"]} (tasks {", ".join(t["tasks"])}; scenario {t["scenario"]}). In plain English: {t["plain"]}']
-        for lens in LENSES:
-            snippet = " / ".join(t[lens]["snippet"])
-            lines.append(f'{lens}: {t[lens]["text"]}' + (f" Snippet: {snippet}" if snippet else ""))
-        out.append(text(lines))
+def _text(t: Topic) -> list[str]:
+    """Every sentence of a card, in reading order."""
+    out = [*t["why"], *t["what"]]
+    for key in CODE_PARTS:
+        out += t[key]["points"] + [" | ".join(row) for row in t[key].get("table", [])]
+    out += [*t["runtime"], *(f'{a["mistake"]}: {a["why"]} Fix: {a["fix"]}' for a in t["avoid"]), *t["do"]]
     return out
+
+
+def _blocks(topics: list[Topic]) -> list[dict]:
+    return [{"kind": "prose", "rows": [],
+             "lines": [f'{t["title"]} (tasks {", ".join(t["tasks"])}; scenario {t["scenario"]})', *_text(t)]}
+            for t in topics]
 
 
 # ---------------------------------------------------------------- checks
@@ -124,60 +146,64 @@ def _guide_runs() -> set[tuple[str, ...]]:
     return runs
 
 
-def _lens_warnings(tid: str, lens: str, part: dict | None) -> list[str]:
-    if not part or not part.get("text", "").strip():
-        return [f"{tid}: the {lens} lens has no text"]
-    out = []
+def _count(tid: str, name: str, items: list, bounds: tuple[int, int]) -> list[str]:
+    lo, hi = bounds
+    if lo <= len(items) <= hi and all(str(i).strip() for i in items):
+        return []
+    return [f"{tid}: {name} has {len(items)} items, or an empty one ({lo}-{hi})"]
+
+
+def _code_warnings(tid: str, key: str, part: dict | None) -> list[str]:
+    if not part:
+        return [f"{tid}: no {key} section"]
+    out = _count(tid, key, part.get("points", []), (2, 4))
     snippet = part.get("snippet", [])
     if len(snippet) > SNIPPET_LINES:
-        out.append(f"{tid}: the {lens} snippet has {len(snippet)} lines (at most {SNIPPET_LINES})")
-    out += [f"{tid}: a {lens} snippet line is {len(line)} characters (at most {SNIPPET_WIDTH})"
+        out.append(f"{tid}: the {key} snippet has {len(snippet)} lines (at most {SNIPPET_LINES})")
+    out += [f"{tid}: a {key} snippet line is {len(line)} characters (at most {SNIPPET_WIDTH})"
             for line in snippet if len(line) > SNIPPET_WIDTH]
-    if snippet and not part.get("lang"):
-        out.append(f"{tid}: the {lens} snippet has no lang")
+    out += [f"{tid}: a {key} table row has {len(row)} cells ({len(TABLE_COLUMNS)})"
+            for row in part.get("table", []) if len(row) != len(TABLE_COLUMNS)]
     return out
 
 
-def _plain_warnings(tid: str, plain: str) -> list[str]:
-    if not plain.strip():
-        return [f"{tid}: no plain-English story"]
-    out = []
-    if "`" in plain or INLINE_CODE.search(plain):
-        out.append(f"{tid}: the plain-English story has code marks")
-    n = len(SENTENCE_END.split(plain.strip()))
-    lo, hi = PLAIN_SENTENCES
-    if not lo <= n <= hi:
-        out.append(f"{tid}: the plain-English story has {n} sentences ({lo}-{hi})")
+def _topic_warnings(t: Topic, known: set[str], workflows: Workflows, guide: set[tuple[str, ...]]) -> list[str]:
+    tid = t["id"]
+    out = [f"{tid}: task {tag} is not an exam task" for tag in t.get("tasks", []) if tag not in known]
+    if not t.get("tasks"):
+        out.append(f"{tid}: names no task")
+    for key, (name, bounds) in LISTS.items():
+        out += _count(tid, name, t.get(key, []), bounds)
+    for key in CODE_PARTS:
+        out += _code_warnings(tid, key, t.get(key))
+    avoid = t.get("avoid", [])
+    out += _count(tid, AVOID[0], avoid, AVOID[1])
+    out += [f"{tid}: an anti-pattern lacks its mistake, why or fix"
+            for a in avoid if not all(str(a.get(k, "")).strip() for k in ("mistake", "why", "fix"))]
+    if not any(flow_page(t) in w.get("pages", []) for w in workflows.values()):
+        out.append(f"{tid}: no flow in content/workflows.json lists page {flow_page(t)!r}")
+    if any(_runs(_words(s)) & guide for s in _text(t)):
+        out.append(f"{tid}: copies {COPY_RUN} or more words in a row from a task statement")
     return out
 
 
-def warnings(data: dict, known: set[str]) -> list[str]:
+def warnings(data: dict, known: set[str], workflows: Workflows) -> list[str]:
     """What the build reports as `ccer warning:`. `known` is the task tags ("1.1") the exam has."""
     topics = data["topics"]
     if not topics:
         return []
-    out: list[str] = []
     ids = [t["id"] for t in topics]
-    out += [f"{i}: two topics share this id" for i in sorted({i for i in ids if ids.count(i) > 1})]
+    out = [f"{i}: two topics share this id" for i in sorted({i for i in ids if ids.count(i) > 1})]
     guide = _guide_runs()
     for t in topics:
-        tid = t["id"]
-        if not t.get("tasks"):
-            out.append(f"{tid}: names no task")
-        out += [f"{tid}: task {tag} is not an exam task" for tag in t.get("tasks", []) if tag not in known]
-        out += _plain_warnings(tid, t.get("plain", ""))
-        for lens in LENSES:
-            out += _lens_warnings(tid, lens, t.get(lens))
-        texts = [t.get("plain", "")] + [t.get(lens, {}).get("text", "") for lens in LENSES]
-        if any(_runs(_words(s)) & guide for s in texts):
-            out.append(f"{tid}: copies {COPY_RUN} or more words in a row from a task statement")
+        out += _topic_warnings(t, known, workflows, guide)
     covered = {tag for t in topics for tag in t.get("tasks", [])}
     out += [f"task {tag} is in no topic" for tag in sorted(known - covered)]
     n_scen = {s["n"] for s in scenarios()}
     out += [f'{t["id"]}: scenario {t.get("scenario")!r} is not one of the exam scenarios'
             for t in topics if t.get("scenario") not in n_scen]
     used = {t.get("scenario") for t in topics}
-    out += [f"scenario {n} sets no topic's story" for n in sorted(n_scen - used)]
+    out += [f"scenario {n} sets no topic's 'why'" for n in sorted(n_scen - used)]
     return out
 
 
@@ -185,7 +211,7 @@ def warnings(data: dict, known: set[str]) -> list[str]:
 
 
 class _Toc:
-    """The "On this page" entries: a domain, then its topics."""
+    """The "On this page" entries: a domain, then its concepts."""
 
     def __init__(self) -> None:
         self.items: list[dict] = []
@@ -196,20 +222,42 @@ class _Toc:
 
 
 def _inline(s: str) -> str:
-    """Lens text: escaped, with `name` marks shown as code."""
+    """Bullet text: escaped, with `name` marks shown as code."""
     return INLINE_CODE.sub(lambda m: f"<code>{m.group(1)}</code>", E(s))
 
 
-def _lens(lens: str, label: str, about: str, part: dict) -> str:
-    snippet = part["snippet"]
-    code = (f'<pre class="ccer-snip" data-lang="{A(part.get("lang", "text"))}"><code>{E(chr(10).join(snippet))}</code></pre>'
-            if snippet else "")
-    return (f'<div class="ccer-lens ccer-lens--{lens}" title="{A(about)}"><h4><span class="ccer-letter">{E(label[0])}</span>'
-            f'{E(label)}</h4><p>{_inline(part["text"])}</p>{code}</div>')
+def _section(key: str, heading: str, inner: str) -> str:
+    return f'<section class="ccer-sec ccer-sec--{key}"><h4>{E(heading)}</h4>{inner}</section>'
+
+
+def _bullets(items: list[str]) -> str:
+    return "<ul>" + "".join(f"<li>{_inline(i)}</li>" for i in items) + "</ul>"
+
+
+def _snippet(part: dict) -> str:
+    if not part["snippet"]:
+        return ""
+    return (f'<pre class="ccer-snip" data-lang="{A(part.get("lang", "text"))}">'
+            f'<code>{E(chr(10).join(part["snippet"]))}</code></pre>')
+
+
+def _table(rows: list[list[str]]) -> str:
+    if not rows:
+        return ""
+    head = "".join(f"<th>{E(c)}</th>" for c in TABLE_COLUMNS)
+    body = "".join("<tr>" + "".join(f"<td>{_inline(c)}</td>" for c in row) + "</tr>" for row in rows)
+    return f'<div class="ccer-table-wrap"><table class="ccer-table"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>'
+
+
+def _avoid(items: list[dict]) -> str:
+    rows = "".join(
+        f'<li><span class="ccer-bad">{_inline(a["mistake"])}</span><span class="ccer-why">{_inline(a["why"])}</span>'
+        f'<span class="ccer-fix">{_inline(a["fix"])}</span></li>' for a in items)
+    return f'<ul class="ccer-avoid">{rows}</ul>'
 
 
 def _chips(t: Topic, titles: dict[int, str], link: Link) -> str:
-    """The topic's task chips, then the scenario its story is set in; each opens its code page."""
+    """The concept's task chips, then the scenario its "why" is set in; each opens its code page."""
     chips = "".join(
         f'<a class="mm-chip" href="{A(link(task_slug(tag)) or "#")}">{E(tag)}</a>' for tag in t["tasks"])
     n = t["scenario"]
@@ -218,27 +266,27 @@ def _chips(t: Topic, titles: dict[int, str], link: Link) -> str:
     return f'<p class="mm-chips ccer-tasks"><span class="mm-chips-label">Task statements</span>{chips}{scen}</p>'
 
 
-def _card(toc: _Toc, n: int, t: Topic, lenses: dict, titles: dict[int, str], link: Link) -> str:
+def _card(toc: _Toc, n: int, t: Topic, titles: dict[int, str], workflows: Workflows, link: Link) -> str:
     head = toc.h(f'h-{t["id"]}', t["title"], 2, "h3", "ccer-topic-h", f'<span class="mm-num">{n}</span>{E(t["title"])}')
-    grid = "".join(_lens(lens, lenses[lens]["label"], lenses[lens]["about"], t[lens]) for lens in LENSES)
-    return (f'<section class="ccer-topic" id="c-{A(t["id"])}">{head}{_chips(t, titles, link)}'
-            f'<div class="ccer-plain"><h4>In plain English</h4><p>{E(t["plain"])}</p></div>'
-            f'<h4 class="ccer-setup-h">Setup</h4><div class="ccer-lenses">{grid}</div></section>')
+    parts = [
+        _section("why", LISTS["why"][0], _bullets(t["why"])),
+        render_flows(flow_page(t), workflows),
+        _section("what", LISTS["what"][0], _bullets(t["what"])),
+        *(_section(key, name, _bullets(t[key]["points"]) + _table(t[key].get("table", [])) + _snippet(t[key]))
+          for key, name in CODE_PARTS.items()),
+        _section("runtime", LISTS["runtime"][0], _bullets(t["runtime"])),
+        _section("avoid", AVOID[0], _avoid(t["avoid"])),
+        _section("do", LISTS["do"][0], _bullets(t["do"])),
+    ]
+    return f'<section class="ccer-topic mm-block" id="c-{A(t["id"])}">{head}{_chips(t, titles, link)}{"".join(parts)}</section>'
 
 
-def _legend(lenses: dict) -> str:
-    items = "".join(
-        f'<li class="ccer-lens--{lens}"><span class="ccer-letter">{E(lenses[lens]["label"][0])}</span>'
-        f'<b>{E(lenses[lens]["label"])}</b> {E(lenses[lens]["about"])}</li>' for lens in LENSES)
-    return f'<ul class="ccer-legend">{items}</ul>'
-
-
-def render(p: dict, data: dict, domains: dict[int, str], link: Link) -> tuple[str, str, list[dict], str]:
-    """The page's source line, lead, "On this page" entries and body. Topics sit under the domain of their first task."""
+def render(p: dict, data: dict, domains: dict[int, str], workflows: Workflows,
+           link: Link) -> tuple[str, str, list[dict], str]:
+    """The page's source line, lead, "On this page" entries and body. Concepts sit under the domain of their first task."""
     toc = _Toc()
-    lenses = data["lenses"]
     titles = {s["n"]: s["title"] for s in scenarios()}
-    body = [_legend(lenses)]
+    body = []
     n = 0
     for d, name in domains.items():
         topics = [t for t in data["topics"] if domain_of(task_slug(t["tasks"][0])) == d]
@@ -249,7 +297,7 @@ def render(p: dict, data: dict, domains: dict[int, str], link: Link) -> tuple[st
         cards = []
         for t in topics:
             n += 1
-            cards.append(_card(toc, n, t, lenses, titles, link))
+            cards.append(_card(toc, n, t, titles, workflows, link))
         body.append(f'<section class="ccer-dom" style="--dc:var(--dom-{d})">{head}{"".join(cards)}</section>')
-    src = f"content/ccer.json \u00b7 {E(p['meta'])}"
+    src = f"content/ccer.json and content/workflows.json \u00b7 {E(p['meta'])}"
     return src, E(data["about"]), toc.items, f'<div class="ccer">{"".join(body)}</div>'

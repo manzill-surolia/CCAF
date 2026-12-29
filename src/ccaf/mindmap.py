@@ -29,7 +29,7 @@ GROUP = "Mindmap"
 SLUG = "mindmap"
 
 # A flow's lane with one of these labels shows the mistake the page teaches.
-ANTI_LANE = re.compile(r"^(Before|Single pass|Prose loop|Import trap)$")
+ANTI_LANE = re.compile(r"^(Before|Single pass|Prose loop|Import trap|Anti-pattern)$")
 
 # Where a concept's or a card's `to` leads: "task-1-1" -> its code page's address, or None.
 Link = Callable[[str], "str | None"]
@@ -90,8 +90,8 @@ def _lane(lane: dict, labelled: bool) -> str:
             f'<ol class="flow-steps" start="{first}">{steps}</ol>{loop}</div></div>')
 
 
-def _flows(slug: str, workflows: dict[str, dict]) -> str:
-    """The flow (or flows) drawn for a scenario or a task."""
+def render_flows(slug: str, workflows: dict[str, dict]) -> str:
+    """The flow (or flows) drawn for a page: a scenario, a task, or a CCER topic ("ccer-mcp")."""
     out = []
     for w in workflows_for(slug, workflows):
         labelled = any(lane["label"] for lane in w["lanes"])
@@ -168,7 +168,7 @@ def render(p: dict, concepts: dict, domains: dict[int, str], workflows: dict[str
     body = [f'<div class="mm-root"><b>Claude Certified Architect: Foundations</b><span>{E(p["meta"])}</span></div>']
     for d, name in domains.items():
         head = _branch_head(toc, f"d-{d}", f"Domain {d}: {name}", f"D{d}", name)
-        cards = [_card(toc, slug, task_tag(slug), p["titles"][slug], link, _flows(slug, workflows) + _branches(slug, t, link))
+        cards = [_card(toc, slug, task_tag(slug), p["titles"][slug], link, render_flows(slug, workflows) + _branches(slug, t, link))
                  for slug, t in tasks_in(concepts, d)]
         body.append(_branch(head, str(d), concepts["domains"][d]["summary"], cards))
     head = _branch_head(toc, "scenarios", "Scenarios", "S", "Scenarios")
@@ -176,7 +176,7 @@ def render(p: dict, concepts: dict, domains: dict[int, str], workflows: dict[str
     for q in p["scenarios"]:
         n = int(q["slug"].removeprefix("scenario-"))
         cards.append(_card(toc, q["slug"], f"S{n}", q["title"], link,
-                           _flows(q["slug"], workflows) + _tested(p["tested"].get(n, set()))))
+                           render_flows(q["slug"], workflows) + _tested(p["tested"].get(n, set()))))
     body.append(_branch(head, "s", "The exam's scenarios: each one's flow, and the task statements its practice "
                         "questions test.", cards))
     n_concepts = sum(len(t["concepts"]) for t in concepts["tasks"].values())

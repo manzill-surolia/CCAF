@@ -6,6 +6,8 @@ refunds and invoices), and your home folder's ~/.claude:
 
 1. Explorer: folders first, then files, A to Z, every folder open on load;
    a chevron folds a folder. Hovering a row shows its one-line description.
+   The Explorer takes the site's left pane on this page (rail()), in place
+   of the menu; the middle column is the editor.
 2. Editor: a click opens the file's pane: what you set up there, in a few
    short paragraphs, with its code (and any command to run), then the
    anti-patterns of its concept, taken from CCER's card (written once).
@@ -34,6 +36,7 @@ GROUP = "Repo Map"
 SLUG = "repo-map"
 HREF = "/CCAF/repo-map#"
 CCER_HREF = "/CCAF/ccer#c-"
+LIBRARY_ENTRY = "/CCAF/#nav-repo-map"  # this page's entry in the library's menu, where the rail's back link goes
 HOME = "~"
 # The live project kinds a "see" link may name, and the folder each one's code is in.
 LIVE_DIRS = {"live-example": "scenarios", "exercise": "exercises", "live-domain": "domains"}
@@ -191,10 +194,13 @@ def _roots(data: dict) -> list[tuple[str, str, Node]]:
                                 "kids": data["home"]})]
 
 
-def _explorer(data: dict) -> str:
+def rail(data: dict) -> str:
+    """What this page shows in the site's left pane in place of the menu: the way back to the library, the Explorer."""
     repo, home = (_row(path, n, 0, base) for path, base, n in _roots(data))
-    return (f'<nav class="rmap-explorer" aria-label="Files of {A(data["repo"])}">'
-            f'<p class="rmap-ex-head">Explorer</p><ul class="rmap-tree">{repo}{home}</ul></nav>')
+    back = (f'<a class="rmap-home" href="{LIBRARY_ENTRY}" title="Back to this page in the CCAF-Architect '
+            f'library\'s menu">\u2190 CCAF-Architect Library</a>')
+    return (f'{back}<div class="rmap-explorer" aria-label="Files of {A(data["repo"])}">'
+            f'<p class="rmap-ex-head">Explorer</p><ul class="rmap-tree">{repo}{home}</ul></div>')
 
 
 # ---------------------------------------------------------------- the editor
@@ -238,16 +244,16 @@ def _pane(path: str, n: Node, data: dict, link: Link, cards: CcerCards) -> str:
     icon = FOLDER if "kids" in n else _badge(n["n"])
     body = "".join(_code(s["file"], s["code"]) if isinstance(s, dict) else f"<p>{_inline(s)}</p>" for s in n["story"])
     return (f'<article class="rmap-pane" id="{pane_id(path)}" hidden><header class="rmap-tab">{icon}'
-            f'<span class="rmap-tab-name">{E(n["n"])}</span><button type="button" class="rmap-back">'
-            f'\u2191 Files</button></header>{_crumbs(path, data["repo"])}<div class="rmap-body">'
+            f'<span class="rmap-tab-name">{E(n["n"])}</span><button type="button" class="rmap-back" '
+            f'aria-controls="railLeft">\u2630 Files</button></header>{_crumbs(path, data["repo"])}<div class="rmap-body">'
             f'<p class="rmap-d">{_inline(n["d"])}</p>{body}{_avoid(n, cards)}{_see(n, link, cards)}</div></article>')
 
 
 def render(p: dict, data: dict, link: Link, ccer_topics: list[dict]) -> tuple[str, str, list[dict], str]:
-    """The page's source line, lead (none), "On this page" entries (none) and body: the Explorer and the editor."""
+    """The page's source line, lead (none), "On this page" entries (none) and body: the open file (rail() is the tree)."""
     cards = {t["id"]: t for t in ccer_topics}
     entries = [(path, n) for path, _, n in _roots(data)] + list(_all(data))
     panes = "".join(_pane(path, n, data, link, cards) for path, n in entries)
-    body = (f'<div class="rmap" data-open="{A(pane_id(data["open"]))}"><div class="rmap-grid">{_explorer(data)}'
-            f'<section class="rmap-editor" aria-label="The open file">{panes}</section></div></div>')
+    body = (f'<div class="rmap" data-open="{A(pane_id(data["open"]))}">'
+            f'<section class="rmap-editor" aria-label="The open file">{panes}</section></div>')
     return f"content/repo-map.json \u00b7 {E(p['meta'])}", "", [], body

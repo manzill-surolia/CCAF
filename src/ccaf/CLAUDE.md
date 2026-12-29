@@ -84,7 +84,7 @@ A change to these heuristics changes the site and the PDFs at once, and can move
   of its first task; every task is in a topic; no 8-word run may match the guide. Check every name, path, flag and
   setting against the current docs.
 - `repo-map.json`: the Repo Map (`repo_map.py`), only the repo as a VS Code-style Explorer (folders first, A to Z)
-  and an editor pane per entry: `{repo, repo_d, repo_story, home_d, home_story, open, setup, tree, home}`. `tree` /
+  in the left pane (`rail()`, in place of the menu, on this page only) and a middle-pane entry per file or folder: `{repo, repo_d, repo_story, home_d, home_story, open, setup, tree, home}`. `tree` /
   `home` are the example repo and `~/`, nodes `{n, d (the hover line), story: [paragraph | {file, code: [lines]}],
   see?: [{label, to}], ccer?: [card ids], kids?}` (a folder has `kids`). `see` names a live-project file
   (`live-example1#/hooks/refund_guard.py`); `ccer` cards give the pane its anti-patterns (from `ccer.json`, written

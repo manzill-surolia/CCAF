@@ -38,7 +38,7 @@ DATA = HERE / "content" / "ccer.json"
 TASKS = HERE.parent / "ccaf-live" / "tasks.json"
 
 GROUP = "CCER"
-REPO_MAP_HREF = "/CCAF/repo-map#c-"
+REPO_MAP_HREF = "/CCAF/repo-map#"
 SLUG = "ccer"
 SNIPPET_LINES = 6
 SNIPPET_WIDTH = 100

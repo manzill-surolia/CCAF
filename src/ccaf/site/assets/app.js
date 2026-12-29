@@ -711,84 +711,59 @@
 
   /* ---------------------------------------------------------- repo map */
 
-  // The Repo Map (repo_map.py): a chip, a file or the card being read picks a
-  // concept; its files light up and the folders that hold them blink.
+  // The Repo Map (repo_map.py): a VS Code-style Explorer. A click on a row opens
+  // its pane in the editor; a click on an open folder that is already shown folds it.
   var rmap = document.querySelector(".rmap");
   if (rmap) {
-    var rmapNodes = Array.prototype.slice.call(rmap.querySelectorAll(".rmap-tree li[data-c]"));
-    var rmapChips = Array.prototype.slice.call(rmap.querySelectorAll(".rmap-chip"));
-    var rmapCards = Array.prototype.slice.call(rmap.querySelectorAll(".rmap-concept"));
-    var rmapPicked = "";
-    var rmapQuietUntil = 0;  // while a pick scrolls to its card, the cards it passes don't pick
-    var rmapHas = function (el, id) { return (" " + el.getAttribute("data-c") + " ").indexOf(" " + id + " ") >= 0; };
-    // Restart the blink: removing the class, then reading layout, lets the animation run again.
-    var rmapBlink = function (li) {
-      li.classList.remove("is-blink");
-      void li.offsetWidth;
-      li.classList.add("is-blink");
+    var rmapEditor = rmap.querySelector(".rmap-editor");
+    var rmapExplorer = rmap.querySelector(".rmap-explorer");
+    // Stacked (phone): the editor sits under the Explorer, so a pick scrolls to it.
+    var rmapStacked = function () { return getComputedStyle(rmapExplorer).borderRightWidth === "0px"; };
+
+    var rmapShow = function (id, scroll) {
+      var pane = id && document.getElementById(id);
+      if (!pane || !pane.classList.contains("rmap-pane")) return false;
+      Array.prototype.forEach.call(rmap.querySelectorAll(".rmap-pane"), function (p) { p.hidden = p !== pane; });
+      Array.prototype.forEach.call(rmap.querySelectorAll(".is-sel, .is-parent"), function (el) {
+        el.classList.remove("is-sel", "is-parent");
+      });
+      var row = rmap.querySelector('.rmap-row[data-pane="' + id + '"]');
+      if (row) {
+        row.classList.add("is-sel");
+        // Every folder above it opens; the nearest one's guide lines take the accent.
+        var li = row.parentNode.parentNode.closest(".rmap-node");
+        if (li) li.classList.add("is-parent");
+        for (; li; li = li.parentNode.closest(".rmap-node")) {
+          li.classList.add("is-open");
+          li.firstElementChild.setAttribute("aria-expanded", "true");
+        }
+        if (row.scrollIntoView && !rmapStacked()) row.scrollIntoView({ block: "nearest" });
+      }
+      rmapEditor.scrollTop = 0;
+      if (scroll && rmapStacked()) rmapEditor.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+      return true;
     };
-    var rmapPick = function (id, scroll) {
-      rmapPicked = id;
-      rmap.classList.toggle("has-pick", !!id);
-      rmapChips.forEach(function (c) { c.setAttribute("aria-pressed", String(c.getAttribute("data-go") === id)); });
-      rmapCards.forEach(function (c) { c.classList.toggle("is-pick", c.getAttribute("data-c") === id); });
-      rmapNodes.forEach(function (li) {
-        var on = !!id && rmapHas(li, id);
-        li.classList.toggle("is-lit", on);
-        if (!on) { li.classList.remove("is-blink"); return; }
-        if (li.classList.contains("rmap-dir")) { li.firstElementChild.open = true; rmapBlink(li); }
-      });
-      if (!id || !scroll) return;
-      var card = document.getElementById("c-" + id);
-      rmapQuietUntil = Date.now() + 1200;
-      if (card) card.scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" });
-    };
-    // Side by side, the tree stays in view (sticky); stacked, it sits above the cards.
-    var rmapSide = rmap.querySelector(".rmap-side");
-    var rmapStacked = function () { return getComputedStyle(rmapSide).position !== "sticky"; };
-    var rmapToTree = function () {
-      rmapQuietUntil = Date.now() + 1200;
-      rmapSide.scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" });
-    };
-    // A chip shows its folders blinking: side by side it also opens the card; stacked it goes up to the tree.
-    rmapChips.forEach(function (c) {
-      c.addEventListener("click", function () {
-        var id = c.getAttribute("data-go");
-        if (id === rmapPicked) { rmapPick("", false); return; }
-        var stacked = rmapStacked();
-        rmapPick(id, !stacked);
-        if (stacked) rmapToTree();
-      });
+
+    rmap.addEventListener("click", function (e) {
+      var back = e.target.closest(".rmap-back");
+      if (back) { rmapExplorer.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" }); return; }
+      var row = e.target.closest(".rmap-row");
+      if (!row) return;
+      var li = row.parentNode;
+      var dir = li.classList.contains("is-dir");
+      // A folder already open and shown folds; a click on its chevron always toggles it.
+      if (dir && (e.target.closest(".rmap-chev") || row.classList.contains("is-sel"))) {
+        var open = li.classList.toggle("is-open");
+        row.setAttribute("aria-expanded", open ? "true" : "false");
+        if (e.target.closest(".rmap-chev")) return;
+      }
+      rmapShow(row.getAttribute("data-pane"), true);
+      if (history.replaceState) history.replaceState(null, "", "#" + row.getAttribute("data-pane"));
     });
-    // Stacked, a card's button goes back up to the tree.
-    rmap.querySelectorAll(".rmap-totree").forEach(function (b) {
-      b.addEventListener("click", function () {
-        rmapPick(b.getAttribute("data-go"), false);
-        rmapToTree();
-      });
-    });
-    // A file opens its concept; "md" only when the file has no other.
-    rmap.querySelectorAll(".rmap-file .rmap-row").forEach(function (b) {
-      b.addEventListener("click", function () {
-        var tags = b.parentNode.getAttribute("data-c").split(" ").filter(Boolean);
-        var id = tags.filter(function (t) { return t !== "md"; })[0] || tags[0];
-        if (id) rmapPick(id, true);
-      });
-    });
-    // While reading, the card at the top of the screen lights its files.
-    if ("IntersectionObserver" in window) {
-      var rmapSpy = new IntersectionObserver(function (entries) {
-        entries.forEach(function (e) {
-          var id = e.target.getAttribute("data-c");
-          if (e.isIntersecting && id !== rmapPicked && Date.now() > rmapQuietUntil) rmapPick(id, false);
-        });
-      }, { rootMargin: "-20% 0px -70% 0px" });
-      rmapCards.forEach(function (c) { rmapSpy.observe(c); });
-    }
-    // On arrival every folder blinks once, to show there is something inside.
-    var rmapHash = (location.hash.match(/^#(?:c|h)-(.+)$/) || [])[1];
-    if (rmapHash && document.getElementById("c-" + rmapHash)) rmapPick(rmapHash, false);
-    else rmap.querySelectorAll(".rmap-dir").forEach(rmapBlink);
+
+    var rmapHash = function () { return rmapShow(decodeURIComponent(location.hash.slice(1)), true); };
+    window.addEventListener("hashchange", rmapHash);
+    if (!rmapHash()) rmapShow(rmap.getAttribute("data-open"), false);
   }
 
   /* ---------------------------------------------------------- page data */

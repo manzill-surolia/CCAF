@@ -44,8 +44,9 @@ exams (`AZ-305`, `AZ-700`) are repos of their own.
   Exercises, `Practice Assessments · CCAF-Architect`, then `Practice Assessments · CCAF-Associate` (the other exam,
   CCAO-F: only its three assessments, `/CCAF/associate/assessment1` … `3`), then the Mindmap (`/CCAF/mindmap`), then
   CCER (`/CCAF/ccer`: every concept as why you need it, an animated flow, build, configure, anti-patterns, do), then
-  the Repo Map (`/CCAF/repo-map`: one repo, customer-support-agent, every file in its place; per concept the config,
-  sample code and setup steps; the tree opens fully and a concept's folders blink), then the Final Cheat Sheet (`/CCAF/final-cheat-sheet`). Nothing else. The site is titled **CCAF-Architect**, and **CCAF-Associate** on the
+  the Repo Map (`/CCAF/repo-map`: only the repo, customer-support-agent, as a VS Code-style Explorer, every folder
+  open; hover a row for what it is, click it for what you set up there, its code and its concept's anti-patterns;
+  no chips or text around it), then the Final Cheat Sheet (`/CCAF/final-cheat-sheet`). Nothing else. The site is titled **CCAF-Architect**, and **CCAF-Associate** on the
   Associate's pages; the addresses and the repo stay `CCAF`. A scenario
   opens its live example (`live-exampleN`): one project covering the scenario's text, every phrase a link to its code.
 - **Right pane:** the exam's text first, then "How this project works" (the project, the backend, the logic step by

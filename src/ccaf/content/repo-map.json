@@ -1,1115 +1,602 @@
 {
- "about": "One repo, customer-support-agent, with every Claude Code and Agent SDK file in its place. Pick a concept: its folders blink in the tree and its card shows the config to copy, sample code and the steps to set it up.",
  "repo": "customer-support-agent",
+ "repo_d": "The example repo: a customer support agent for orders, refunds and invoices.",
+ "repo_story": [
+  "A Python package in `src/`, the Claude Code setup in `.claude/` and at the top, tests in `tests/`. Click any folder or file to read what it sets up, with its code.",
+  "Folders come first, then files, A to Z, as VS Code shows them. Names starting with a dot (`.claude`, `.mcp.json`) are config: hidden in a plain file listing, but they go in git."
+ ],
+ "home_d": "Your home folder: Claude Code's settings for you, in every project. Not in any repo.",
+ "home_story": [
+  "Everything here applies to you in every project, and nobody else sees it. The project's files override it; lists such as permissions merge."
+ ],
+ "open": "README.md",
+ "setup": {
+  "orchestration": "src/support_agent/orchestrator/coordinator.py",
+  "subagents": ".claude/agents/invoice-lookup.md",
+  "enforcement": ".claude/settings.json",
+  "hooks": ".claude/hooks/refund_guard.py",
+  "mcp": ".mcp.json",
+  "claude-md": "CLAUDE.md",
+  "path-rules": ".claude/rules/refunds.md",
+  "commands-skills": ".claude/skills/triage-ticket/SKILL.md",
+  "context": "scratchpad/NOTES.md",
+  "tool-design": "src/support_agent/mcp_server/tools/orders.py",
+  "structured-errors": "src/support_agent/mcp_server/tools/invoices.py",
+  "ci-cd": ".github/workflows/tests.yml"
+ },
  "tree": [
   {
    "n": ".claude",
-   "note": "Claude Code's own folder: settings, hooks, commands, rules, skills, sub-agents",
+   "d": "Claude Code's own folder: settings, hooks, commands, rules, skills and sub-agents.",
    "kids": [
     {
-     "n": "settings.json",
-     "note": "permissions and hooks for the whole team (in git)",
-     "c": [
-      "settings",
-      "hooks",
-      "mcp"
-     ]
-    },
-    {
-     "n": "settings.local.json",
-     "note": "your own settings for this project (not in git)",
-     "c": [
-      "settings"
-     ]
-    },
-    {
-     "n": "hooks",
-     "note": "the scripts that settings.json's hooks run",
+     "n": "agents",
+     "d": "Sub-agents: one .md file each, its own prompt and tools.",
      "kids": [
       {
-       "n": "refund_guard.py",
-       "note": "PreToolUse: blocks a refund over $500",
-       "c": [
-        "hooks"
-       ]
-      }
-     ]
-    },
-    {
-     "n": "commands",
-     "note": "slash commands you type: one .md file each",
-     "kids": [
-      {
-       "n": "refund-status.md",
-       "note": "/refund-status A-1001",
-       "c": [
-        "commands",
-        "md"
-       ]
-      }
-     ]
-    },
-    {
-     "n": "rules",
-     "note": "instructions that load only for matching files",
-     "kids": [
-      {
-       "n": "refunds.md",
-       "note": "loads when the model touches mcp_server/ or hooks/",
-       "c": [
-        "rules",
-        "md"
-       ]
-      }
-     ]
-    },
-    {
-     "n": "skills",
-     "note": "skills: one folder each, SKILL.md inside",
-     "kids": [
-      {
-       "n": "triage-ticket",
-       "note": "one skill and its own files",
-       "kids": [
+       "n": "invoice-lookup.md",
+       "d": "Sub-agent: finds an invoice and what is still owed.",
+       "story": [
+        "You are setting up a helper Claude Code can hand invoice questions to. `name` and `description` are required, and the main session picks a sub-agent by its description, so say when to use it.",
         {
-         "n": "SKILL.md",
-         "note": "what the skill does and when to use it",
-         "c": [
-          "skills",
-          "md"
+         "file": ".claude/agents/invoice-lookup.md",
+         "code": [
+          "---",
+          "# Sub-agent: finds one invoice and what is still owed on it.",
+          "# Claude Code hands it any invoice question; it can only look up.",
+          "name: invoice-lookup",
+          "description: Finds an invoice and what is still owed. Use for any invoice question.",
+          "tools: mcp__support__get_invoice, mcp__support__lookup_order",
+          "model: haiku",
+          "---",
+          "You look up invoices with get_invoice, and the order behind one with",
+          "lookup_order. Report the facts only: invoice id, total, paid, owed and",
+          "due date. If there is no such invoice, say so."
          ]
         },
+        "`tools` gives it only the two lookups: it can't refund. `model: haiku` keeps a simple lookup cheap. The text under the frontmatter is its whole system prompt: it sees nothing of the main conversation.",
+        "Start a new session (`claude`), then ask: \"Use the invoice-lookup agent to check INV-2041\"."
+       ],
+       "see": [
         {
-         "n": "reply-templates.md",
-         "note": "read only when SKILL.md sends the model to it",
-         "c": [
-          "skills",
-          "md"
-         ]
+         "label": "Scenario 3: a sub-agent",
+         "to": "live-example3#/.claude/agents/web-search.md"
         }
-       ]
-      }
-     ]
-    },
-    {
-     "n": "agents",
-     "note": "sub-agents Claude Code can hand a task to",
-     "kids": [
-      {
-       "n": "order-lookup.md",
-       "note": "finds an order; only the lookup tool",
-       "c": [
-        "subagents",
-        "md"
+       ],
+       "ccer": [
+        "subagents"
        ]
       },
       {
        "n": "policy-checker.md",
-       "note": "checks a refund against the policy",
-       "c": [
-        "subagents",
-        "md"
+       "d": "Sub-agent: says if a refund is allowed by the written policy.",
+       "story": [
+        "A read-only helper: `tools: Read` and nothing else, so it can only read the policy and report.",
+        {
+         "file": ".claude/agents/policy-checker.md",
+         "code": [
+          "---",
+          "# Sub-agent: says if a refund is allowed by the written policy.",
+          "# Read-only: it reads policies/refund_policy.md and nothing else.",
+          "name: policy-checker",
+          "description: Checks a refund against the refund policy. Use before any refund the customer disputes.",
+          "tools: Read",
+          "---",
+          "Read policies/refund_policy.md. Say if the refund asked for is allowed,",
+          "quote the rule that decides it, and say who must approve it if anyone."
+         ]
+        },
+        "Leave `model` out and it uses the main session's model. Leave `tools` out and it gets every tool the main session has: say what it may use."
+       ],
+       "ccer": [
+        "subagents"
        ]
       }
-     ]
-    }
-   ]
-  },
-  {
-   "n": "orchestrator",
-   "note": "the coordinator: plans and hands work to sub-agents (Agent SDK)",
-   "kids": [
-    {
-     "n": "README.md",
-     "note": "what the folder holds, for people",
-     "c": [
-      "md"
+     ],
+     "story": [
+      "Each file is a helper the main session can hand one task to. It runs in its own context and returns only its answer, so the main conversation stays small.",
+      "Your own sub-agents, for every project, go in `~/.claude/agents/`."
+     ],
+     "ccer": [
+      "subagents"
      ]
     },
     {
-     "n": "coordinator.py",
-     "note": "the agent that owns the ticket",
-     "c": [
-      "orchestrator"
-     ]
-    }
-   ]
-  },
-  {
-   "n": "subagents",
-   "note": "the sub-agents, defined in code for the Agent SDK",
-   "kids": [
-    {
-     "n": "README.md",
-     "note": "what the folder holds, for people",
-     "c": [
-      "md"
+     "n": "commands",
+     "d": "Slash commands: refund-status.md becomes /refund-status.",
+     "kids": [
+      {
+       "n": "refund-status.md",
+       "d": "/refund-status A-1001: the refund state of one order.",
+       "story": [
+        "You are setting up a command you type. The file name is the command; whatever you type after it lands in `$ARGUMENTS` (`$1`, `$2` take single words).",
+        {
+         "file": ".claude/commands/refund-status.md",
+         "code": [
+          "---",
+          "# /refund-status A-1001: the refund state of one order, in 3 lines.",
+          "description: Show the refund status of one order",
+          "argument-hint: \"[order-id]\"",
+          "allowed-tools: mcp__support__lookup_order",
+          "---",
+          "Look up order $ARGUMENTS with lookup_order.",
+          "Reply in 3 lines: status, amount refunded so far, what the customer does next."
+         ]
+        },
+        "`allowed-tools` lets it call `lookup_order` without asking while it runs. Type `/ref` and the menu shows it with its description.",
+        {
+         "file": "Run",
+         "code": [
+          "/refund-status A-1001"
+         ]
+        }
+       ],
+       "see": [
+        {
+         "label": "Scenario 2: /pr-check",
+         "to": "live-example2#/.claude/commands/pr-check.md"
+        }
+       ],
+       "ccer": [
+        "commands-skills"
+       ]
+      }
+     ],
+     "story": [
+      "A command is a prompt you start by name. Commands and skills are one system now: a command is a single file only you start; a skill is a folder the model can also load by itself. On a name clash the skill wins."
+     ],
+     "ccer": [
+      "commands-skills"
      ]
     },
     {
-     "n": "definitions.py",
-     "note": "AgentDefinition per sub-agent",
-     "c": [
-      "subagents",
-      "orchestrator"
-     ]
-    }
-   ]
-  },
-  {
-   "n": "hooks",
-   "note": "hooks as Python functions, for the Agent SDK",
-   "kids": [
-    {
-     "n": "README.md",
-     "note": "what the folder holds, for people",
-     "c": [
-      "md"
-     ]
-    },
-    {
-     "n": "refund_guard.py",
-     "note": "the same $500 rule, in code",
-     "c": [
+     "n": "hooks",
+     "d": "Scripts that .claude/settings.json's hooks run.",
+     "kids": [
+      {
+       "n": "refund_guard.py",
+       "d": "PreToolUse hook script: blocks a refund over $500.",
+       "story": [
+        "You are setting up a rule the model can't talk its way around. Claude Code runs this script before every `process_refund` call (the matcher in `.claude/settings.json`) and sends the call as JSON on stdin.",
+        {
+         "file": ".claude/hooks/refund_guard.py",
+         "code": [
+          "\"\"\"",
+          "PreToolUse hook: stop a refund over $500 before it runs.",
+          "",
+          "Claude Code runs this script before every call the matcher in",
+          ".claude/settings.json names, and sends the call as JSON on stdin.",
+          "  - It prints a \"deny\" decision: the model gets the reason instead.",
+          "  - Printing nothing lets the call go ahead.",
+          "\"\"\"",
+          "",
+          "import json",
+          "import sys",
+          "",
+          "LIMIT = 500",
+          "",
+          "event = json.load(sys.stdin)",
+          "amount = event[\"tool_input\"].get(\"amount\", 0)",
+          "",
+          "if amount > LIMIT:",
+          "    print(json.dumps({\"hookSpecificOutput\": {",
+          "        \"hookEventName\": \"PreToolUse\",",
+          "        \"permissionDecision\": \"deny\",",
+          "        \"permissionDecisionReason\": f\"Refunds over ${LIMIT} need a person: escalate.\",",
+          "    }}))",
+          "sys.exit(0)"
+         ]
+        },
+        "Printing a `deny` decision blocks the call and gives the model the reason; printing nothing lets it run. The decision can be `allow`, `deny`, `ask` or `defer`; exit code 2 with a reason on stderr also blocks. Test it by hand before Claude Code runs it: a hook that crashes blocks nothing.",
+        {
+         "file": "Run",
+         "code": [
+          "echo '{\"tool_input\": {\"amount\": 900}}' | python .claude/hooks/refund_guard.py"
+         ]
+        },
+        "It prints the deny decision for 900 and nothing for 40. `/hooks` in a session lists it."
+       ],
+       "see": [
+        {
+         "label": "Scenario 1: the refund guard",
+         "to": "live-example1#/hooks/refund_guard.py"
+        }
+       ],
+       "ccer": [
+        "hooks"
+       ]
+      }
+     ],
+     "story": [
+      "Hook scripts live here so `settings.json` can call them by path. Claude Code runs them, not the model: a hook always runs, whatever the prompt says."
+     ],
+     "ccer": [
       "hooks"
      ]
-    }
-   ]
-  },
-  {
-   "n": "mcp_server",
-   "note": "our MCP server: the tools the agent calls",
-   "kids": [
-    {
-     "n": "CLAUDE.md",
-     "note": "loads when the model works in this folder",
-     "c": [
-      "memory",
-      "md"
-     ]
     },
     {
-     "n": "README.md",
-     "note": "what the folder holds, for people",
-     "c": [
-      "md"
-     ]
-    },
-    {
-     "n": "server.py",
-     "note": "lookup_order and process_refund",
-     "c": [
-      "mcp"
-     ]
-    }
-   ]
-  },
-  {
-   "n": "policies",
-   "note": "the business rules, as text the agent reads",
-   "kids": [
-    {
-     "n": "refund_policy.md",
-     "note": "data the policy-checker reads, not instructions",
-     "c": [
-      "md"
-     ]
-    }
-   ]
-  },
-  {
-   "n": "scratchpad",
-   "note": "the agent's working notes (not in git)",
-   "kids": [
-    {
-     "n": "NOTES.md",
-     "note": "plan and findings, kept across /compact",
-     "c": [
-      "scratchpad",
-      "md"
-     ]
-    }
-   ]
-  },
-  {
-   "n": "tests",
-   "note": "unittest: one test per rule",
-   "kids": [
-    {
-     "n": "test_refund_guard.py",
-     "note": "a $900 refund is denied",
-     "c": [
-      "hooks"
-     ]
-    }
-   ]
-  },
-  {
-   "n": ".gitignore",
-   "note": "keeps personal files and notes out of git",
-   "c": [
-    "settings",
-    "scratchpad"
-   ]
-  },
-  {
-   "n": ".mcp.json",
-   "note": "the team's MCP servers",
-   "c": [
-    "mcp"
-   ]
-  },
-  {
-   "n": "CLAUDE.md",
-   "note": "project memory: every session reads it",
-   "c": [
-    "memory",
-    "md",
-    "scratchpad"
-   ]
-  },
-  {
-   "n": "CLAUDE.local.md",
-   "note": "your own project memory (not in git)",
-   "c": [
-    "memory",
-    "md"
-   ]
-  },
-  {
-   "n": "README.md",
-   "note": "the project's front page, for people",
-   "c": [
-    "md"
-   ]
-  },
-  {
-   "n": "requirements.txt",
-   "note": "claude-agent-sdk and mcp",
-   "c": [
-    "orchestrator",
-    "mcp"
-   ]
-  }
- ],
- "home": [
-  {
-   "n": ".claude",
-   "note": "your own Claude Code folder: applies to every project",
-   "kids": [
-    {
-     "n": "CLAUDE.md",
-     "note": "your memory for every project",
-     "c": [
-      "memory",
-      "md"
+     "n": "rules",
+     "d": "Instructions that load only for the files their paths: match.",
+     "kids": [
+      {
+       "n": "refunds.md",
+       "d": "Rule: loads only when the model touches the server or the hooks.",
+       "story": [
+        "You are setting up instructions for some files only. The `paths:` globs decide when it loads: `**` is any folders, `*` any name.",
+        {
+         "file": ".claude/rules/refunds.md",
+         "code": [
+          "---",
+          "paths:",
+          "  - \"src/support_agent/mcp_server/**/*.py\"",
+          "  - \"src/support_agent/hooks/**/*.py\"",
+          "---",
+          "<!-- Loads when the model works on the server or the hooks. -->",
+          "# Refund code",
+          "- The $500 limit is LIMIT in the refund guard: change it there only.",
+          "- Every new tool or rule gets a test in tests/.",
+          "- A failed call raises ToolError with what the model should do next."
+         ]
+        },
+        "Rules for refund code then cost nothing while the model works on tests or docs. Don't import rule files from CLAUDE.md: Claude Code finds them itself."
+       ],
+       "see": [
+        {
+         "label": "Scenario 2: a path rule",
+         "to": "live-example2#/.claude/rules/api.md"
+        }
+       ],
+       "ccer": [
+        "path-rules"
+       ]
+      }
+     ],
+     "story": [
+      "A rule is a .md file. With `paths:` in its frontmatter it loads only when the model works with matching files; without it, every session, like CLAUDE.md. Sub-folders are read too."
+     ],
+     "ccer": [
+      "path-rules"
      ]
     },
     {
      "n": "settings.json",
-     "note": "your settings and hooks for every project",
-     "c": [
-      "settings",
-      "hooks"
+     "d": "The team's permissions and hooks (in git).",
+     "story": [
+      "You are setting up what the agent may do without asking, what it must ask for and what it may never do, and which hooks run. Commit it: everyone gets the same rules.",
+      {
+       "file": ".claude/settings.json",
+       "code": [
+        "{",
+        "  \"permissions\": {",
+        "    \"allow\": [\"mcp__support__lookup_order\", \"mcp__support__get_invoice\", \"Bash(python -m unittest *)\"],",
+        "    \"ask\": [\"mcp__support__process_refund\"],",
+        "    \"deny\": [\"Read(./.env)\", \"Read(./.env.*)\"]",
+        "  },",
+        "  \"hooks\": {",
+        "    \"PreToolUse\": [",
+        "      {",
+        "        \"matcher\": \"mcp__support__process_refund\",",
+        "        \"hooks\": [",
+        "          {",
+        "            \"type\": \"command\",",
+        "            \"command\": \"python \\\"$CLAUDE_PROJECT_DIR/.claude/hooks/refund_guard.py\\\"\"",
+        "          }",
+        "        ]",
+        "      }",
+        "    ]",
+        "  }",
+        "}"
+       ]
+      },
+      "Order: deny first, then ask, then allow; a deny in any settings file wins. MCP tools are named `mcp__<server>__<tool>`. The hook's matcher is the tool's full name; `mcp__support__.*` would match every tool of the server. `/permissions` and `/hooks` show what is in effect."
+     ],
+     "see": [
+      {
+       "label": "Scenario 1: settings.json",
+       "to": "live-example1#/.claude/settings.json"
+      }
+     ],
+     "ccer": [
+      "enforcement"
+     ]
+    },
+    {
+     "n": "settings.local.json",
+     "d": "Your own settings for this project (not in git).",
+     "story": [
+      "Your extras on top of the team's file: they merge, and this one wins on a clash. Claude Code keeps it out of git when it writes it; if you make it by hand, add it to `.gitignore`.",
+      {
+       "file": ".claude/settings.local.json",
+       "code": [
+        "{",
+        "  \"permissions\": {",
+        "    \"allow\": [\"Bash(git push *)\"]",
+        "  }",
+        "}"
+       ]
+      }
      ]
     },
     {
      "n": "skills",
-     "note": "your skills, in every project",
-     "c": [
-      "skills"
+     "d": "Skills: one folder each, SKILL.md inside.",
+     "kids": [
+      {
+       "n": "triage-ticket",
+       "d": "One skill: its SKILL.md and the files it uses.",
+       "kids": [
+        {
+         "n": "SKILL.md",
+         "d": "Skill: sorts a new ticket and drafts the first reply.",
+         "story": [
+          "You are setting up know-how the model loads when it needs it. Only `name` and `description` load at the start, so the description says when to use it.",
+          {
+           "file": ".claude/skills/triage-ticket/SKILL.md",
+           "code": [
+            "---",
+            "# Sorts a new support ticket and drafts the first reply.",
+            "# Loads when a request is about a new ticket, or: /triage-ticket T-482",
+            "name: triage-ticket",
+            "description: Sort a new support ticket by type and urgency and draft the first reply. Use when a new ticket arrives.",
+            "argument-hint: \"[ticket-id]\"",
+            "allowed-tools: Read, mcp__support__lookup_order, mcp__support__get_invoice",
+            "---",
+            "1. Read ticket $ARGUMENTS; find its order with lookup_order, or its",
+            "   invoice with get_invoice.",
+            "2. Pick one type: refund, invoice, delivery, account, other.",
+            "3. Urgency is high if the customer paid twice or the order is lost.",
+            "4. Draft the reply from templates/reply.md.",
+            "5. Don't refund here: hand refunds back to the coordinator."
+           ]
+          },
+          "The model loads it by itself when a new ticket arrives, or you type the command. Add `disable-model-invocation: true` to anything risky, so only you can start it.",
+          {
+           "file": "Run",
+           "code": [
+            "/triage-ticket T-482"
+           ]
+          }
+         ],
+         "see": [
+          {
+           "label": "Scenario 2: the release skill",
+           "to": "live-example2#/.claude/skills/release/SKILL.md"
+          }
+         ],
+         "ccer": [
+          "commands-skills"
+         ]
+        },
+        {
+         "n": "templates",
+         "d": "Reply templates the skill reads when it drafts.",
+         "kids": [
+          {
+           "n": "reply.md",
+           "d": "The reply template the skill fills in.",
+           "story": [
+            "Plain text with `{placeholders}`. It loads only when step 4 of SKILL.md asks for it.",
+            {
+             "file": ".claude/skills/triage-ticket/templates/reply.md",
+             "code": [
+              "Hi {first_name},",
+              "",
+              "Thanks for writing about {subject}. {what_we_found}",
+              "",
+              "{next_step}",
+              "",
+              "The support team"
+             ]
+            }
+           ]
+          }
+         ],
+         "story": [
+          "Files the skill reads only when step 4 of SKILL.md asks for them."
+         ]
+        }
+       ],
+       "story": [
+        "The folder name is the skill's name: `/triage-ticket`. Long material (templates, examples, scripts) sits beside SKILL.md and costs nothing until SKILL.md sends the model to it.",
+        {
+         "file": "Run",
+         "code": [
+          "# Mac / Linux / Git Bash",
+          "mkdir -p .claude/skills/triage-ticket/templates",
+          "# Windows PowerShell",
+          "mkdir .claude\\skills\\triage-ticket\\templates"
+         ]
+        }
+       ]
+      }
      ],
-     "kids": []
-    },
-    {
-     "n": "agents",
-     "note": "your sub-agents, in every project",
-     "c": [
-      "subagents"
+     "story": [
+      "Only a skill's name and description load at the start. The rest of SKILL.md, and the files beside it, load when a request matches or you type `/name`."
      ],
-     "kids": []
-    },
-    {
-     "n": "commands",
-     "note": "your slash commands, in every project",
-     "c": [
-      "commands"
-     ],
-     "kids": []
+     "ccer": [
+      "commands-skills"
+     ]
     }
+   ],
+   "story": [
+    "Everything Claude Code reads about this project, apart from CLAUDE.md and .mcp.json at the top. It goes in git, so the whole team gets the same setup; only `settings.local.json` stays yours.",
+    "Claude Code finds each part by its folder name: a file anywhere else is just text."
    ]
   },
   {
-   "n": ".claude.json",
-   "note": "MCP servers added with --scope user or local",
-   "c": [
-    "mcp"
-   ]
-  }
- ],
- "concepts": [
-  {
-   "id": "md",
-   "chip": "All .md files",
-   "title": "Every .md file: where it goes, who reads it",
-   "what": "A Markdown file means something different in each place. README.md is for people; the rest are read by Claude Code or the model, each at its own moment.",
-   "where": [
-    [
-     "`README.md` (top and each folder)",
-     "People: GitHub shows it. The model reads it only if it opens it.",
-     "Yes"
-    ],
-    [
-     "`CLAUDE.md`",
-     "Claude Code, at the start of every session in the project.",
-     "Yes"
-    ],
-    [
-     "`CLAUDE.local.md`",
-     "Claude Code, every session, for you alone.",
-     "No"
-    ],
-    [
-     "`mcp_server/CLAUDE.md`",
-     "Claude Code, when the model works on files in `mcp_server/`.",
-     "Yes"
-    ],
-    [
-     "`.claude/rules/refunds.md`",
-     "Claude Code, when the model touches a file its `paths:` match.",
-     "Yes"
-    ],
-    [
-     "`.claude/commands/refund-status.md`",
-     "You, by typing `/refund-status`.",
-     "Yes"
-    ],
-    [
-     "`.claude/skills/triage-ticket/SKILL.md`",
-     "The model, when a request matches its description; or you, `/triage-ticket`.",
-     "Yes"
-    ],
-    [
-     "`.claude/agents/order-lookup.md`",
-     "The sub-agent's system prompt, when the model hands it a task.",
-     "Yes"
-    ],
-    [
-     "`scratchpad/NOTES.md`",
-     "The agent: reads it first, adds to it as it works (a convention CLAUDE.md sets up).",
-     "No"
-    ],
-    [
-     "`policies/refund_policy.md`",
-     "A sub-agent, with the Read tool: data it checks, not instructions.",
-     "Yes"
-    ],
-    [
-     "`~/.claude/CLAUDE.md`",
-     "Claude Code, every session in every project, for you.",
-     "No"
-    ]
-   ],
-   "config": [
+   "n": ".env.example",
+   "d": "The names of the secrets to set: never their values.",
+   "story": [
+    "Copy it to `.env` (in `.gitignore`) or set the names in your shell. Nothing here is read automatically: the SDK reads `ANTHROPIC_API_KEY` from the environment, and `.mcp.json` reads `${SUPPORT_DB_URL}`.",
     {
-     "file": ".gitignore",
-     "lines": [
-      "# Personal files and working notes stay out of git.",
-      "CLAUDE.local.md",
-      ".claude/settings.local.json",
-      "scratchpad/",
-      ".env"
-     ]
-    }
-   ],
-   "steps": [
-    {
-     "do": "Put each .md where its reader looks.",
-     "why": "Claude Code finds CLAUDE.md, rules, commands, skills and agents by their folder and name; a file anywhere else is just text."
-    },
-    {
-     "do": "Keep README.md for people and CLAUDE.md for the model.",
-     "why": "The model doesn't load README.md on its own; CLAUDE.md is short, imperative and loads every session."
-    },
-    {
-     "do": "Add the personal files to .gitignore.",
-     "why": "CLAUDE.local.md, settings.local.json and the scratchpad are yours, not the team's."
-    }
-   ],
-   "check": [
-    "Run `/memory` in a session: it lists the CLAUDE.md files in effect.",
-    "Type `/`: your commands and skills are in the menu."
-   ],
-   "see": [
-    {
-     "label": "Scenario 2: CLAUDE.md, rules, commands and skills in one repo",
-     "to": "live-example2#/README.md"
-    }
-   ],
-   "ccer": "claude-md"
-  },
-  {
-   "id": "orchestrator",
-   "chip": "Orchestrator",
-   "title": "Orchestrator: the agent that owns the ticket",
-   "what": "One agent that talks to the customer, splits the work and hands parts to sub-agents. In Claude Code the main session plays this part; in your own app it is code on the Agent SDK.",
-   "where": [
-    [
-     "`orchestrator/coordinator.py`",
-     "You run it: `python -m orchestrator.coordinator`.",
-     "Yes"
-    ],
-    [
-     "`subagents/definitions.py`",
-     "Imported by the coordinator: its team, passed as `agents=`.",
-     "Yes"
-    ],
-    [
-     "`requirements.txt`",
-     "`pip install -r requirements.txt` installs the SDK.",
-     "Yes"
-    ]
-   ],
-   "config": [
-    {
-     "file": "requirements.txt",
-     "lines": [
-      "claude-agent-sdk",
-      "mcp[cli]"
-     ]
-    }
-   ],
-   "code": [
-    {
-     "file": "orchestrator/coordinator.py",
-     "lines": [
-      "\"\"\"",
-      "The coordinator: one agent that plans and hands work to sub-agents.",
-      "",
-      "It owns the conversation with the customer; sub-agents do one job each.",
-      "  - agents=: the team, from subagents/definitions.py.",
-      "  - \"Agent\" in allowed_tools: the tool that starts a sub-agent.",
-      "  - hooks=: the refund guard runs before every support tool call.",
-      "",
-      "Run:",
-      "  python -m orchestrator.coordinator \"Refund order A-1001\"",
-      "\"\"\"",
-      "",
-      "import asyncio",
-      "import sys",
-      "",
-      "from claude_agent_sdk import ClaudeAgentOptions, HookMatcher, query",
-      "",
-      "from hooks.refund_guard import refund_guard",
-      "from subagents.definitions import AGENTS",
-      "",
-      "OPTIONS = ClaudeAgentOptions(",
-      "    system_prompt=\"You resolve support tickets. Delegate lookups and policy checks.\",",
-      "    agents=AGENTS,",
-      "    mcp_servers={\"support\": {\"command\": \"python\", \"args\": [\"-m\", \"mcp_server.server\"]}},",
-      "    allowed_tools=[\"Agent\", \"Read\", \"mcp__support__lookup_order\", \"mcp__support__process_refund\"],",
-      "    hooks={\"PreToolUse\": [HookMatcher(matcher=\"mcp__support__process_refund\", hooks=[refund_guard])]},",
-      ")",
-      "",
-      "",
-      "async def main(ticket: str) -> None:",
-      "    async for message in query(prompt=ticket, options=OPTIONS):",
-      "        print(message)",
-      "",
-      "",
-      "if __name__ == \"__main__\":",
-      "    asyncio.run(main(\" \".join(sys.argv[1:]) or \"Refund order A-1001\"))"
-     ]
-    }
-   ],
-   "steps": [
-    {
-     "do": "Install the SDK.",
-     "why": "The coordinator runs on the Agent SDK, which brings Claude Code with it. Python 3.11 or newer.",
-     "cmd": [
-      "pip install -r requirements.txt"
+     "file": ".env.example",
+     "code": [
+      "# Copy to .env (not in git) and fill in. The names only, never a value.",
+      "ANTHROPIC_API_KEY=",
+      "SUPPORT_DB_URL=sqlite:///support.db"
      ]
     },
     {
-     "do": "Set your API key in the shell.",
-     "why": "The SDK reads ANTHROPIC_API_KEY from the environment; never write it in a file in git.",
-     "cmd": [
+     "file": "Run",
+     "code": [
       "# Mac / Linux / Git Bash",
       "export ANTHROPIC_API_KEY=your-key",
       "# Windows PowerShell",
       "$env:ANTHROPIC_API_KEY = \"your-key\""
      ]
-    },
-    {
-     "do": "Define the team in subagents/definitions.py.",
-     "why": "Each sub-agent gets a description (when to use it), a prompt and only the tools it needs."
-    },
-    {
-     "do": "Put \"Agent\" in allowed_tools.",
-     "why": "Agent is the tool that starts a sub-agent; without it the coordinator does everything itself."
-    },
-    {
-     "do": "Pass the facts in the task text.",
-     "why": "A sub-agent sees none of the coordinator's conversation: the order id and the customer's words must be in what it is given."
-    },
-    {
-     "do": "Run it from the repo's top folder.",
-     "why": "python -m finds orchestrator/, hooks/ and mcp_server/ from there.",
-     "cmd": [
-      "python -m orchestrator.coordinator \"Refund order A-1001\""
-     ]
     }
    ],
-   "check": [
-    "The output shows an `Agent` tool call naming `order-lookup`, its result, then the coordinator's reply.",
-    "A refund over $500 is denied by the hook, and the reply says a person will decide."
-   ],
-   "see": [
-    {
-     "label": "Scenario 3: the coordinator's loop",
-     "to": "live-example3#/coordinator/loop.py"
-    },
-    {
-     "label": "Scenario 3: coordinator folder",
-     "to": "live-example3#/coordinator/README.md"
-    }
-   ],
-   "ccer": "orchestration"
+   "ccer": [
+    "mcp"
+   ]
   },
   {
-   "id": "subagents",
-   "chip": "Sub-agents",
-   "title": "Sub-agents: one job each, their own context",
-   "what": "A sub-agent is a helper with its own prompt, tools and context. The main agent hands it one task and gets back only the answer, so its own context stays small.",
-   "where": [
-    [
-     "`.claude/agents/order-lookup.md`",
-     "Claude Code: the main session hands it a task when the task matches its description.",
-     "Yes"
-    ],
-    [
-     "`~/.claude/agents/<name>.md`",
-     "The same, in all your projects.",
-     "No"
-    ],
-    [
-     "`subagents/definitions.py`",
-     "Agent SDK: an `AgentDefinition` each, passed as `agents=`.",
-     "Yes"
-    ]
-   ],
-   "config": [
+   "n": ".github",
+   "d": "GitHub's folder: workflows that run on every push.",
+   "kids": [
     {
-     "file": ".claude/agents/order-lookup.md",
-     "lines": [
-      "---",
-      "# Sub-agent: finds one order and reports its facts.",
-      "# Claude Code hands it any order question; it can only look up.",
-      "name: order-lookup",
-      "description: Finds an order and its status. Use for any order question.",
-      "tools: mcp__support__lookup_order",
-      "model: haiku",
-      "---",
-      "You look up orders with lookup_order and report the facts only:",
-      "order id, status and total. If there is no such order, say so."
+     "n": "workflows",
+     "d": "CI workflows: tests.yml runs the tests.",
+     "kids": [
+      {
+       "n": "tests.yml",
+       "d": "CI: installs the package and runs the tests on every push.",
+       "story": [
+        "You are setting up the tests to run on GitHub for every push and pull request.",
+        {
+         "file": ".github/workflows/tests.yml",
+         "code": [
+          "# Runs the tests on every push and pull request.",
+          "name: tests",
+          "on: [push, pull_request]",
+          "",
+          "jobs:",
+          "  test:",
+          "    runs-on: ubuntu-latest",
+          "    steps:",
+          "      - uses: actions/checkout@v4",
+          "      - uses: actions/setup-python@v5",
+          "        with:",
+          "          python-version: \"3.12\"",
+          "      - run: pip install -e .",
+          "      - run: python -m unittest discover -s tests -t ."
+         ]
+        },
+        "The last line is the same command you run locally, so a green run means the same as a green run on your machine."
+       ],
+       "ccer": [
+        "ci-cd"
+       ]
+      }
+     ],
+     "story": [
+      "One YAML file per workflow. Here, one: the tests on every push and pull request."
+     ],
+     "ccer": [
+      "ci-cd"
      ]
     }
    ],
-   "code": [
-    {
-     "file": "subagents/definitions.py",
-     "lines": [
-      "\"\"\"",
-      "The sub-agents the coordinator can hand work to, defined in code.",
-      "",
-      "Each gets only its own prompt and tools: none of the coordinator's",
-      "conversation. The coordinator passes what it needs in the task text.",
-      "\"\"\"",
-      "",
-      "from claude_agent_sdk import AgentDefinition",
-      "",
-      "AGENTS = {",
-      "    \"order-lookup\": AgentDefinition(",
-      "        description=\"Finds an order and its status. Use for any order question.\",",
-      "        prompt=\"You look up orders with lookup_order and report the facts only.\",",
-      "        tools=[\"mcp__support__lookup_order\"],",
-      "        model=\"haiku\",",
-      "    ),",
-      "    \"policy-checker\": AgentDefinition(",
-      "        description=\"Checks a refund against policies/refund_policy.md.\",",
-      "        prompt=\"Read the refund policy and say if the refund is allowed, and why.\",",
-      "        tools=[\"Read\"],",
-      "    ),",
-      "}"
-     ]
-    }
-   ],
-   "steps": [
-    {
-     "do": "Make the folder .claude/agents/.",
-     "why": "Claude Code looks for sub-agents there (and in ~/.claude/agents/ for yours).",
-     "cmd": [
-      "# Mac / Linux / Git Bash",
-      "mkdir -p .claude/agents",
-      "# Windows PowerShell",
-      "mkdir .claude\\agents"
-     ]
-    },
-    {
-     "do": "Write one .md file per sub-agent.",
-     "why": "name and description are required; the model picks a sub-agent by its description, so say when to use it."
-    },
-    {
-     "do": "Give it only the tools it needs.",
-     "why": "tools: limits what it can do; leave it out and it gets every tool the main session has."
-    },
-    {
-     "do": "Start a new session.",
-     "why": "Claude Code loads the sub-agents when the session starts.",
-     "cmd": [
-      "claude"
-     ]
-    },
-    {
-     "do": "For the Agent SDK, define the same in code.",
-     "why": "AgentDefinition takes description, prompt, tools and model; pass the dict as agents=."
-    }
-   ],
-   "check": [
-    "Ask: \"Use the order-lookup agent to find order A-1001\". The transcript shows order-lookup running, then its answer.",
-    "Only `lookup_order` is called inside it: the sub-agent has no other tool."
-   ],
-   "see": [
-    {
-     "label": "Scenario 3: four sub-agents in .claude/agents/",
-     "to": "live-example3#/.claude/agents/web-search.md"
-    },
-    {
-     "label": "Scenario 3: sub-agents in code",
-     "to": "live-example3#/subagents/README.md"
-    }
-   ],
-   "ccer": "subagents"
+   "story": [
+    "GitHub reads `.github/workflows/*.yml` and runs each workflow on the events it names."
+   ]
   },
   {
-   "id": "skills",
-   "chip": "Skills",
-   "title": "Skills: a folder of know-how the model loads when needed",
-   "what": "A skill is a folder with SKILL.md and any files it needs. Only its name and description load at the start; the rest loads when a request matches, or when you type its name.",
-   "where": [
-    [
-     "`.claude/skills/triage-ticket/SKILL.md`",
-     "Claude Code: the full file when the request matches its description, or you type `/triage-ticket`.",
-     "Yes"
-    ],
-    [
-     "`.claude/skills/triage-ticket/reply-templates.md`",
-     "The model, only when SKILL.md tells it to read it.",
-     "Yes"
-    ],
-    [
-     "`~/.claude/skills/<name>/SKILL.md`",
-     "The same, in every project.",
-     "No"
-    ]
-   ],
-   "config": [
+   "n": ".gitignore",
+   "d": "Keeps secrets, personal files and notes out of git.",
+   "story": [
+    "The personal files of Claude Code (`CLAUDE.local.md`, `settings.local.json`), the scratchpad and the secrets stay on your machine.",
     {
-     "file": ".claude/skills/triage-ticket/SKILL.md",
-     "lines": [
-      "---",
-      "# Sorts a new support ticket and drafts the first reply.",
-      "# Loads when a request is about a new ticket, or: /triage-ticket T-482",
-      "name: triage-ticket",
-      "description: Sort a new support ticket by type and urgency and draft the first reply. Use when a new ticket arrives.",
-      "argument-hint: \"[ticket-id]\"",
-      "allowed-tools: Read, mcp__support__lookup_order",
-      "---",
-      "1. Read ticket $ARGUMENTS and find its order with lookup_order.",
-      "2. Pick one type: refund, delivery, account, other.",
-      "3. Urgency is high if the customer paid twice or the order is lost.",
-      "4. Draft the reply from the matching template in reply-templates.md.",
-      "5. Don't refund here: hand refunds back to the coordinator."
+     "file": ".gitignore",
+     "code": [
+      "# Personal files, secrets and working notes stay out of git.",
+      ".env",
+      "CLAUDE.local.md",
+      ".claude/settings.local.json",
+      "scratchpad/",
+      "__pycache__/",
+      "*.egg-info/"
      ]
     }
-   ],
-   "steps": [
-    {
-     "do": "Make a folder named after the skill.",
-     "why": "The folder name is the skill's name: /triage-ticket.",
-     "cmd": [
-      "# Mac / Linux / Git Bash",
-      "mkdir -p .claude/skills/triage-ticket",
-      "# Windows PowerShell",
-      "mkdir .claude\\skills\\triage-ticket"
-     ]
-    },
-    {
-     "do": "Write SKILL.md with a description that says when to use it.",
-     "why": "The description is all the model sees until the skill is needed."
-    },
-    {
-     "do": "Put long material in files beside it.",
-     "why": "reply-templates.md loads only when step 4 sends the model there, so it costs nothing until then."
-    },
-    {
-     "do": "Add disable-model-invocation: true for anything risky.",
-     "why": "Then only you can start it, by typing its name (a release, a refund run)."
-    },
-    {
-     "do": "Start a session and use it.",
-     "why": "Describe a new ticket, or type the command.",
-     "cmd": [
-      "/triage-ticket T-482"
-     ]
-    }
-   ],
-   "check": [
-    "Type `/`: the menu lists `/triage-ticket` with its description.",
-    "Paste a new ticket without naming the skill: the model loads triage-ticket on its own."
-   ],
-   "see": [
-    {
-     "label": "Scenario 2: the release skill",
-     "to": "live-example2#/.claude/skills/release/SKILL.md"
-    },
-    {
-     "label": "Scenario 4: the new-module skill",
-     "to": "live-example4#/.claude/skills/new-module/SKILL.md"
-    }
-   ],
-   "ccer": "commands-skills"
+   ]
   },
   {
-   "id": "hooks",
-   "chip": "Hooks",
-   "title": "Hooks: code that always runs, e.g. PreToolUse",
-   "what": "A hook is your command or function that runs at a fixed moment: before a tool call (PreToolUse), after it (PostToolUse), at session start and more. A prompt asks; a hook enforces: use it for rules that must hold.",
-   "where": [
-    [
-     "`.claude/settings.json` → `hooks`",
-     "Claude Code, at session start: which event, which tools (matcher), which command.",
-     "Yes"
-    ],
-    [
-     "`.claude/hooks/refund_guard.py`",
-     "The command the hook runs; it gets the tool call as JSON on stdin.",
-     "Yes"
-    ],
-    [
-     "`hooks/refund_guard.py`",
-     "Agent SDK: a Python function passed in `hooks=`.",
-     "Yes"
-    ],
-    [
-     "`~/.claude/settings.json` → `hooks`",
-     "Your hooks, in every project.",
-     "No"
-    ]
-   ],
-   "config": [
-    {
-     "file": ".claude/settings.json",
-     "lines": [
-      "{",
-      "  \"hooks\": {",
-      "    \"PreToolUse\": [",
-      "      {",
-      "        \"matcher\": \"mcp__support__process_refund\",",
-      "        \"hooks\": [",
-      "          {",
-      "            \"type\": \"command\",",
-      "            \"command\": \"python \\\"$CLAUDE_PROJECT_DIR/.claude/hooks/refund_guard.py\\\"\"",
-      "          }",
-      "        ]",
-      "      }",
-      "    ]",
-      "  }",
-      "}"
-     ]
-    }
-   ],
-   "code": [
-    {
-     "file": ".claude/hooks/refund_guard.py",
-     "lines": [
-      "\"\"\"",
-      "PreToolUse hook: stop a refund over $500 before it runs.",
-      "",
-      "Claude Code runs this script before every call the matcher in",
-      ".claude/settings.json names, and sends the call as JSON on stdin.",
-      "  - It prints a \"deny\" decision: the model gets the reason instead.",
-      "  - Printing nothing lets the call go ahead.",
-      "\"\"\"",
-      "",
-      "import json",
-      "import sys",
-      "",
-      "LIMIT = 500",
-      "",
-      "event = json.load(sys.stdin)",
-      "amount = event[\"tool_input\"].get(\"amount\", 0)",
-      "",
-      "if amount > LIMIT:",
-      "    print(json.dumps({\"hookSpecificOutput\": {",
-      "        \"hookEventName\": \"PreToolUse\",",
-      "        \"permissionDecision\": \"deny\",",
-      "        \"permissionDecisionReason\": f\"Refunds over ${LIMIT} need a person: escalate.\",",
-      "    }}))",
-      "sys.exit(0)"
-     ]
-    },
-    {
-     "file": "hooks/refund_guard.py",
-     "lines": [
-      "\"\"\"",
-      "The refund guard as an Agent SDK hook, for agents run from code.",
-      "",
-      "orchestrator/coordinator.py passes it in ClaudeAgentOptions(hooks=...).",
-      "  - Same rule as .claude/hooks/refund_guard.py, in Python.",
-      "\"\"\"",
-      "",
-      "LIMIT = 500",
-      "",
-      "",
-      "async def refund_guard(input_data, tool_use_id, context):",
-      "    \"\"\"PreToolUse: deny a refund over the limit; {} lets the call run.\"\"\"",
-      "    amount = input_data[\"tool_input\"].get(\"amount\", 0)",
-      "    if amount <= LIMIT:",
-      "        return {}",
-      "    return {\"hookSpecificOutput\": {",
-      "        \"hookEventName\": input_data[\"hook_event_name\"],",
-      "        \"permissionDecision\": \"deny\",",
-      "        \"permissionDecisionReason\": f\"Refunds over ${LIMIT} need a person: escalate.\",",
-      "    }}"
-     ]
-    }
-   ],
-   "steps": [
-    {
-     "do": "Write the script.",
-     "why": "It reads the call from stdin and prints a deny decision when the amount is over $500. Printing nothing lets the call run."
-    },
-    {
-     "do": "Test it by hand, before Claude Code runs it.",
-     "why": "A hook that crashes doesn't block anything.",
-     "cmd": [
-      "echo '{\"tool_input\": {\"amount\": 900}}' | python .claude/hooks/refund_guard.py"
-     ]
-    },
-    {
-     "do": "Register it in .claude/settings.json.",
-     "why": "matcher is the tool's full name, mcp__<server>__<tool>; mcp__support__.* would match every tool of the server. $CLAUDE_PROJECT_DIR finds the script from any folder."
-    },
-    {
-     "do": "Start a new session and look.",
-     "why": "Hooks are read when the session starts; /hooks lists what is in effect.",
-     "cmd": [
-      "claude",
-      "/hooks"
-     ]
-    },
-    {
-     "do": "Know the other way to block.",
-     "why": "Exit code 2 with the reason on stderr also blocks. The JSON decision can be allow, deny, ask or defer."
-    },
-    {
-     "do": "In the Agent SDK, pass the function.",
-     "why": "hooks={\"PreToolUse\": [HookMatcher(matcher=..., hooks=[refund_guard])]}, as in orchestrator/coordinator.py."
-    }
-   ],
-   "check": [
-    "The test command prints the deny JSON for 900, and nothing for 40.",
-    "In a session, ask for a $900 refund on A-1001: the call is blocked and the reply says a person must decide."
-   ],
-   "see": [
-    {
-     "label": "Scenario 1: the refund guard",
-     "to": "live-example1#/hooks/refund_guard.py"
-    },
-    {
-     "label": "Scenario 2: a PostToolUse hook in settings.json",
-     "to": "live-example2#/.claude/settings.json"
-    }
-   ],
-   "ccer": "hooks"
-  },
-  {
-   "id": "mcp",
-   "chip": "MCP",
-   "title": "MCP: give the agent your own tools",
-   "what": "An MCP server offers tools (lookup_order, process_refund) to any MCP client: Claude Code, the Agent SDK, Claude Desktop. .mcp.json tells Claude Code how to start it; the model sees each tool as mcp__support__<tool>.",
-   "where": [
-    [
-     "`.mcp.json` (top folder)",
-     "Claude Code, at session start, once you approve the project's servers.",
-     "Yes"
-    ],
-    [
-     "`mcp_server/server.py`",
-     "Started by Claude Code from .mcp.json's command; talks over stdio.",
-     "Yes"
-    ],
-    [
-     "`~/.claude.json`",
-     "Servers added with `--scope user` (all projects) or `local` (this project, only you).",
-     "No"
-    ],
-    [
-     "Your shell's environment",
-     "Secrets, read in .mcp.json as `${VAR}`: never written in the file.",
-     "No"
-    ]
-   ],
-   "config": [
+   "n": ".mcp.json",
+   "d": "The team's MCP servers: how Claude Code starts them.",
+   "story": [
+    "You are setting up the support server for everyone who opens the repo. Claude Code starts it at session start, after you approve the project's servers once.",
     {
      "file": ".mcp.json",
-     "lines": [
+     "code": [
       "{",
       "  \"mcpServers\": {",
       "    \"support\": {",
       "      \"command\": \"python\",",
-      "      \"args\": [\"-m\", \"mcp_server.server\"],",
+      "      \"args\": [\"-m\", \"support_agent.mcp_server.server\"],",
       "      \"env\": { \"SUPPORT_DB_URL\": \"${SUPPORT_DB_URL:-sqlite:///support.db}\" }",
       "    }",
       "  }",
       "}"
      ]
     },
+    "`${SUPPORT_DB_URL:-...}` reads your shell's variable, with a default: never write a secret here. The same file comes from one command (options before the name, the server's command after `--`):",
     {
-     "file": ".claude/settings.json",
-     "lines": [
-      "{",
-      "  \"permissions\": {",
-      "    \"allow\": [\"mcp__support__lookup_order\"],",
-      "    \"ask\": [\"mcp__support__process_refund\"]",
-      "  }",
-      "}"
-     ]
-    }
-   ],
-   "code": [
-    {
-     "file": "mcp_server/server.py",
-     "lines": [
-      "\"\"\"",
-      "The support MCP server: order lookup and refunds for the agent.",
-      "",
-      "Claude Code starts it from .mcp.json; the Agent SDK from mcp_servers=.",
-      "  - Each tool's docstring is what the model reads to choose it.",
-      "  - A ToolError comes back as an error result, not a crash.",
-      "",
-      "Run:",
-      "  python -m mcp_server.server     serves the tools over stdio",
-      "\"\"\"",
-      "",
-      "from mcp.server.mcpserver import MCPServer",
-      "from mcp.server.mcpserver.exceptions import ToolError",
-      "",
-      "ORDERS = {\"A-1001\": {\"customer\": \"C-7\", \"total\": 47.50, \"status\": \"shipped\"}}",
-      "",
-      "mcp = MCPServer(\"support\")",
-      "",
-      "",
-      "@mcp.tool()",
-      "def lookup_order(order_id: str) -> dict:",
-      "    \"\"\"Get one order by its id (A-1001). Use before any refund.\"\"\"",
-      "    if order_id not in ORDERS:",
-      "        raise ToolError(f\"No order {order_id}. Ask the customer to check the id.\")",
-      "    return ORDERS[order_id]",
-      "",
-      "",
-      "@mcp.tool()",
-      "def process_refund(order_id: str, amount: float) -> str:",
-      "    \"\"\"Refund part or all of an order. Only after lookup_order.\"\"\"",
-      "    if order_id not in ORDERS:",
-      "        raise ToolError(f\"No order {order_id}.\")",
-      "    return f\"Refunded ${amount:.2f} on {order_id}.\"",
-      "",
-      "",
-      "if __name__ == \"__main__\":",
-      "    mcp.run(transport=\"stdio\")"
-     ]
-    }
-   ],
-   "steps": [
-    {
-     "do": "Install the MCP SDK.",
-     "why": "Version 2 names the server class MCPServer (it was FastMCP). Python 3.11 or newer.",
-     "cmd": [
-      "pip install \"mcp[cli]\""
+     "file": "Run",
+     "code": [
+      "claude mcp add --transport stdio --scope project support -- python -m support_agent.mcp_server.server"
      ]
     },
-    {
-     "do": "Write the server: one function per tool.",
-     "why": "The docstring is the description the model chooses by; raise ToolError so a failure comes back as an error result the model can act on."
-    },
-    {
-     "do": "Register it for the team.",
-     "why": "This writes the same .mcp.json as above. Options go before the name, the server's command after --.",
-     "cmd": [
-      "claude mcp add --transport stdio --scope project support -- python -m mcp_server.server"
-     ]
-    },
-    {
-     "do": "Keep secrets out of the file.",
-     "why": "Write ${SUPPORT_DB_URL} in .mcp.json and set the value in your shell; ${VAR:-default} gives a default."
-    },
-    {
-     "do": "Start Claude Code in the top folder and approve.",
-     "why": "It asks once before it starts a project's servers. python -m needs the top folder to find mcp_server/.",
-     "cmd": [
-      "claude"
-     ]
-    },
-    {
-     "do": "Allow the safe tools, ask for the risky one.",
-     "why": "permissions in .claude/settings.json: lookup_order runs without asking, process_refund asks you each time."
-    }
-   ],
-   "check": [
-    "`claude mcp list` shows support as connected.",
-    "In a session, `/mcp` lists support with 2 tools; ask \"What's the status of order A-1001?\" and it calls `mcp__support__lookup_order`.",
-    "Order Z-9 comes back as an error result: \"No order Z-9. Ask the customer to check the id.\""
+    "Start `claude` in the top folder and approve. `claude mcp list` shows support as connected; `/mcp` lists its 3 tools."
    ],
    "see": [
     {
      "label": "Scenario 1: .mcp.json",
      "to": "live-example1#/.mcp.json"
-    },
-    {
-     "label": "Scenario 1: the support server",
-     "to": "live-example1#/mcp_server/server.py"
     }
    ],
-   "ccer": "mcp"
+   "ccer": [
+    "mcp"
+   ]
   },
   {
-   "id": "scratchpad",
-   "chip": "Scratchpad",
-   "title": "Scratchpad: notes that outlive /compact",
-   "what": "A file the agent writes its plan and findings to as it works, so a long task survives /compact, /clear and a new session. Claude Code has no built-in scratchpad: it is a convention, one file and a few lines of CLAUDE.md.",
-   "where": [
-    [
-     "`scratchpad/NOTES.md`",
-     "The agent: reads it first, adds a line after each finding.",
-     "No"
-    ],
-    [
-     "`CLAUDE.md` → Scratchpad",
-     "Claude Code loads it every session, so the agent always knows the file is there.",
-     "Yes"
-    ],
-    [
-     "`.gitignore`",
-     "`scratchpad/`: working notes, not the team's.",
-     "Yes"
-    ]
+   "n": "CLAUDE.local.md",
+   "d": "Your own project memory (not in git).",
+   "story": [
+    "Loads every session like CLAUDE.md, for you only: test data, local paths.",
+    {
+     "file": "CLAUDE.local.md",
+     "code": [
+      "- My test customer is C-7, with order A-1001 and invoice INV-2041.",
+      "- Use the local database: sqlite:///dev.db"
+     ]
+    }
    ],
-   "config": [
+   "ccer": [
+    "claude-md"
+   ]
+  },
+  {
+   "n": "CLAUDE.md",
+   "d": "Project memory: Claude Code loads it every session.",
+   "story": [
+    "You are setting up what the model knows in every session: how to run the project, the rules, and where things are. Keep it short and imperative; `@README.md` imports a file instead of copying it.",
     {
      "file": "CLAUDE.md",
-     "lines": [
+     "code": [
+      "# customer-support-agent",
+      "Answers support tickets: orders, refunds and invoices.",
+      "See @README.md for the folder map.",
+      "",
+      "## Commands",
+      "- Install: pip install -e .",
+      "- Tests: python -m unittest discover -s tests -t .",
+      "- Agent: python -m support_agent.orchestrator.coordinator \"<ticket>\"",
+      "",
+      "## Rules",
+      "- Call lookup_order before any refund.",
+      "- Refunds over $500 go to a person: the hook enforces it.",
+      "- The policy text lives in policies/; don't copy it into prompts.",
+      "",
       "## Scratchpad",
       "- For a task of more than a few steps, keep notes in scratchpad/NOTES.md.",
       "- Read it first if it exists, then write the plan at the top.",
@@ -1117,355 +604,835 @@
       "- After /compact or in a new session, read it again before going on."
      ]
     },
-    {
-     "file": "scratchpad/NOTES.md",
-     "lines": [
-      "# Task: refund dispute T-482",
-      "## Plan",
-      "1. Find the order (A-1001) and the payment.",
-      "2. Check refund_policy.md on partial refunds.",
-      "## Findings",
-      "- mcp_server/server.py: process_refund doesn't check the total.",
-      "- refund_policy.md 3.2: over $500 a person decides.",
-      "## Done",
-      "- Order found: shipped, $47.50."
-     ]
-    }
-   ],
-   "steps": [
-    {
-     "do": "Make the folder and keep it out of git.",
-     "why": "Add the line scratchpad/ to .gitignore: the notes are about your task, not the project.",
-     "cmd": [
-      "mkdir scratchpad"
-     ]
-    },
-    {
-     "do": "Add the Scratchpad lines to CLAUDE.md.",
-     "why": "CLAUDE.md loads every session and survives /compact, so the instruction is never lost."
-    },
-    {
-     "do": "Start a long task.",
-     "why": "Watch scratchpad/NOTES.md fill with the plan and findings."
-    },
-    {
-     "do": "Compact, then go on.",
-     "why": "The summary may drop details; the agent reads NOTES.md again and picks up where it was.",
-     "cmd": [
-      "/compact",
-      "Go on with the task."
-     ]
-    }
-   ],
-   "check": [
-    "After `/clear`, ask \"Where were we?\": the answer comes from NOTES.md.",
-    "NOTES.md is not in `git status`."
-   ],
-   "see": [
-    {
-     "label": "Scenario 4: the agent's scratchpad",
-     "to": "live-example4#/agent/scratchpad.py"
-    }
-   ],
-   "ccer": "context"
-  },
-  {
-   "id": "memory",
-   "chip": "CLAUDE.md",
-   "title": "CLAUDE.md: the project's memory",
-   "what": "Instructions Claude Code loads into every session: how to run the project, its rules, where things are. One for the team, one for you, one per folder that needs its own, one for all your projects.",
-   "where": [
-    [
-     "`CLAUDE.md` (or `.claude/CLAUDE.md`)",
-     "Every session in this project.",
-     "Yes"
-    ],
-    [
-     "`CLAUDE.local.md`",
-     "Every session in this project, only you.",
-     "No"
-    ],
-    [
-     "`mcp_server/CLAUDE.md`",
-     "When the model works on files in mcp_server/.",
-     "Yes"
-    ],
-    [
-     "`~/.claude/CLAUDE.md`",
-     "Every session, every project, only you.",
-     "No"
-    ]
-   ],
-   "config": [
-    {
-     "file": "CLAUDE.md",
-     "lines": [
-      "# customer-support-agent",
-      "Answers support tickets: looks up orders, refunds, escalates.",
-      "See @README.md for the folder map.",
-      "",
-      "## Commands",
-      "- Tests: python -m unittest",
-      "- Agent: python -m orchestrator.coordinator \"<ticket>\"",
-      "",
-      "## Rules",
-      "- Call lookup_order before any refund.",
-      "- Refunds over $500 go to a person: the hook enforces it.",
-      "- The policy text lives in policies/; don't copy it into prompts."
-     ]
-    },
-    {
-     "file": "CLAUDE.local.md",
-     "lines": [
-      "- My test customer is C-7.",
-      "- Use the local database: sqlite:///dev.db"
-     ]
-    },
-    {
-     "file": "mcp_server/CLAUDE.md",
-     "lines": [
-      "- A new tool needs a docstring that says when to use it.",
-      "- Raise ToolError with what the model should do next."
-     ]
-    }
-   ],
-   "steps": [
-    {
-     "do": "Draft it with /init.",
-     "why": "Claude Code reads the project and writes a first CLAUDE.md; then cut it to what the model needs.",
-     "cmd": [
-      "/init"
-     ]
-    },
-    {
-     "do": "Keep it short and imperative.",
-     "why": "It loads every session and costs context each time. @README.md imports a file instead of copying it."
-    },
-    {
-     "do": "Put folder rules in that folder's CLAUDE.md.",
-     "why": "mcp_server/CLAUDE.md loads only when the model works there."
-    },
-    {
-     "do": "Put personal lines in CLAUDE.local.md and .gitignore it.",
-     "why": "Your test data and paths stay off the team's files."
-    }
-   ],
-   "check": [
-    "`/memory` lists the memory files in effect and opens them.",
-    "Ask \"What must you do before a refund?\": the answer is the rule from CLAUDE.md."
+    "The Scratchpad section is what makes `scratchpad/NOTES.md` work: CLAUDE.md survives `/compact`, so the instruction is never lost. `/init` drafts a first version; `/memory` shows what is loaded."
    ],
    "see": [
     {
      "label": "Scenario 2: CLAUDE.md",
      "to": "live-example2#/CLAUDE.md"
-    },
-    {
-     "label": "Scenario 2: a folder's own CLAUDE.md",
-     "to": "live-example2#/legacy/CLAUDE.md"
-    },
-    {
-     "label": "Scenario 2: CLAUDE.local.md",
-     "to": "live-example2#/CLAUDE.local.md"
     }
    ],
-   "ccer": "claude-md"
+   "ccer": [
+    "claude-md"
+   ]
   },
   {
-   "id": "rules",
-   "chip": "Rules",
-   "title": "Rules: instructions for some files only",
-   "what": "A rule is a .md file in .claude/rules/. With paths: in its frontmatter it loads only when the model works with matching files; without paths: it loads every session, like CLAUDE.md.",
-   "where": [
-    [
-     "`.claude/rules/refunds.md`",
-     "When the model reads or edits a file its `paths:` globs match.",
-     "Yes"
-    ]
-   ],
-   "config": [
+   "n": "README.md",
+   "d": "The project's front page, for people.",
+   "story": [
+    "What the project is and how to set it up. GitHub shows it; the model reads it only when it opens it, or through the `@README.md` import in CLAUDE.md.",
     {
-     "file": ".claude/rules/refunds.md",
-     "lines": [
-      "---",
-      "paths:",
-      "  - \"mcp_server/**/*.py\"",
-      "  - \"hooks/**/*.py\"",
-      "---",
-      "<!-- Loads when the model works on the server or the hooks. -->",
-      "# Refund code",
-      "- The $500 limit is LIMIT in hooks/refund_guard.py: change it there only.",
-      "- Every new tool or rule gets a test in tests/."
+     "file": "README.md",
+     "code": [
+      "# customer-support-agent",
+      "An agent that answers support tickets about orders, refunds and invoices.",
+      "",
+      "## Set up",
+      "1. Python 3.11 or newer.",
+      "2. pip install -e .",
+      "3. Set ANTHROPIC_API_KEY in your shell (see .env.example).",
+      "4. python -m unittest discover -s tests -t .",
+      "5. python -m support_agent.orchestrator.coordinator \"Refund order A-1001\"",
+      "",
+      "## Open it in Claude Code",
+      "Start claude in this folder and approve the support MCP server."
      ]
     }
-   ],
-   "steps": [
-    {
-     "do": "Make the folder .claude/rules/.",
-     "why": "Claude Code reads every .md in it, sub-folders too.",
-     "cmd": [
-      "# Mac / Linux / Git Bash",
-      "mkdir -p .claude/rules",
-      "# Windows PowerShell",
-      "mkdir .claude\\rules"
-     ]
-    },
-    {
-     "do": "Write the rule with paths: globs.",
-     "why": "** is any folders, * any name: \"mcp_server/**/*.py\" is every Python file under mcp_server/."
-    },
-    {
-     "do": "Use rules instead of one long CLAUDE.md.",
-     "why": "Rules for refund code cost nothing while the model works on tests or docs."
-    }
-   ],
-   "check": [
-    "Ask the model to edit mcp_server/server.py, then \"Which rules apply here?\": it names the refund rules."
-   ],
-   "see": [
-    {
-     "label": "Scenario 2: path rules",
-     "to": "live-example2#/.claude/rules/api.md"
-    }
-   ],
-   "ccer": "path-rules"
+   ]
   },
   {
-   "id": "commands",
-   "chip": "Commands",
-   "title": "Slash commands: a prompt you start by name",
-   "what": "A .md file in .claude/commands/ becomes /its-name. Commands and skills are now one system: a command is a single file you start; a skill is a folder the model can also load on its own. On a name clash the skill wins.",
-   "where": [
-    [
-     "`.claude/commands/refund-status.md`",
-     "You type `/refund-status A-1001`.",
-     "Yes"
-    ],
-    [
-     "`~/.claude/commands/<name>.md`",
-     "The same, in every project.",
-     "No"
-    ]
-   ],
-   "config": [
+   "n": "docs",
+   "d": "Docs for people: how the parts fit.",
+   "kids": [
     {
-     "file": ".claude/commands/refund-status.md",
-     "lines": [
-      "---",
-      "# /refund-status A-1001: the refund state of one order, in 3 lines.",
-      "description: Show the refund status of one order",
-      "argument-hint: \"[order-id]\"",
-      "allowed-tools: mcp__support__lookup_order",
-      "---",
-      "Look up order $ARGUMENTS with lookup_order.",
-      "Reply in 3 lines: status, amount refunded so far, what the customer does next."
+     "n": "architecture.md",
+     "d": "How the parts fit, in one picture.",
+     "story": [
+      "For people. Point CLAUDE.md at it with `@docs/architecture.md` if the model should know it every session.",
+      {
+       "file": "docs/architecture.md",
+       "code": [
+        "# Architecture",
+        "customer -> coordinator (orchestrator/) -> sub-agents (subagents/)",
+        "                 |                              |",
+        "                 +-- refund guard (hooks/) --> MCP server (mcp_server/)",
+        "                                                 tools: orders, invoices"
+       ]
+      }
      ]
     }
    ],
-   "steps": [
-    {
-     "do": "Make the folder .claude/commands/.",
-     "why": "The file name is the command: refund-status.md is /refund-status.",
-     "cmd": [
-      "# Mac / Linux / Git Bash",
-      "mkdir -p .claude/commands",
-      "# Windows PowerShell",
-      "mkdir .claude\\commands"
-     ]
-    },
-    {
-     "do": "Write the prompt; use $ARGUMENTS.",
-     "why": "Whatever you type after the name lands there; $1, $2 take single words."
-    },
-    {
-     "do": "Run it.",
-     "why": "allowed-tools lets it call lookup_order without asking.",
-     "cmd": [
-      "/refund-status A-1001"
-     ]
-    }
-   ],
-   "check": [
-    "Type `/ref`: the menu shows `/refund-status` and its description."
-   ],
-   "see": [
-    {
-     "label": "Scenario 2: /pr-check",
-     "to": "live-example2#/.claude/commands/pr-check.md"
-    }
-   ],
-   "ccer": "commands-skills"
+   "story": [
+    "Written for the team. The model reads these only when it opens them, or when CLAUDE.md imports one with `@docs/architecture.md`."
+   ]
   },
   {
-   "id": "settings",
-   "chip": "Settings",
-   "title": "Settings: permissions and hooks, team vs you",
-   "what": "settings.json files say what the agent may do without asking, what it must ask for and what it may never do, and which hooks run. Lists merge across the files; a deny anywhere wins.",
-   "where": [
-    [
-     "`.claude/settings.json`",
-     "The team's settings, every session in the project.",
-     "Yes"
-    ],
-    [
-     "`.claude/settings.local.json`",
-     "Yours for this project; it overrides the team's.",
-     "No"
-    ],
-    [
-     "`~/.claude/settings.json`",
-     "Yours for every project.",
-     "No"
-    ]
-   ],
-   "config": [
+   "n": "policies",
+   "d": "The business rules, as text the agent reads.",
+   "kids": [
     {
-     "file": ".claude/settings.json",
-     "lines": [
-      "{",
-      "  \"permissions\": {",
-      "    \"allow\": [\"mcp__support__lookup_order\", \"Bash(python -m unittest *)\"],",
-      "    \"ask\": [\"mcp__support__process_refund\"],",
-      "    \"deny\": [\"Read(./.env)\", \"Read(./.env.*)\"]",
-      "  }",
-      "}"
-     ]
-    },
-    {
-     "file": ".claude/settings.local.json",
-     "lines": [
-      "{",
-      "  \"permissions\": {",
-      "    \"allow\": [\"Bash(git push *)\"]",
-      "  }",
-      "}"
+     "n": "refund_policy.md",
+     "d": "The refund rules, as text the policy-checker reads.",
+     "story": [
+      "The written policy. The hook enforces rule 3 in code; this file lets a sub-agent quote the rule that decides a case.",
+      {
+       "file": "policies/refund_policy.md",
+       "code": [
+        "# Refund policy",
+        "1. A refund needs the order found with lookup_order first.",
+        "2. Up to the order total, within 30 days of delivery.",
+        "3. Over $500 a person approves it: the agent escalates."
+       ]
+      }
      ]
     }
    ],
-   "steps": [
+   "story": [
+    "Data, not instructions: the policy-checker sub-agent reads it with the Read tool and quotes it. Keep it out of prompts, so it is written once and changed in one place."
+   ]
+  },
+  {
+   "n": "pyproject.toml",
+   "d": "The package: its name, Python version and dependencies.",
+   "story": [
+    "`claude-agent-sdk` runs the coordinator; `mcp` runs the server. The last section says the code is in `src/`.",
     {
-     "do": "Write the team's file and commit it.",
-     "why": "Everyone gets the same allow, ask and deny lists, and the same hooks (the \"hooks\" key sits beside \"permissions\")."
+     "file": "pyproject.toml",
+     "code": [
+      "# The package: support_agent, installed from src/ so imports work anywhere.",
+      "# Install it once with: pip install -e .",
+      "[build-system]",
+      "requires = [\"setuptools>=69\"]",
+      "build-backend = \"setuptools.build_meta\"",
+      "",
+      "[project]",
+      "name = \"support-agent\"",
+      "version = \"0.1.0\"",
+      "requires-python = \">=3.11\"",
+      "dependencies = [\"claude-agent-sdk\", \"mcp[cli]\"]",
+      "",
+      "[tool.setuptools.packages.find]",
+      "where = [\"src\"]"
+     ]
     },
     {
-     "do": "Put your own extras in settings.local.json.",
-     "why": "It is yours; add it to .gitignore if you made it by hand."
+     "file": "Run",
+     "code": [
+      "pip install -e ."
+     ]
+    }
+   ]
+  },
+  {
+   "n": "scratchpad",
+   "d": "The agent's working notes: not in git.",
+   "kids": [
+    {
+     "n": "NOTES.md",
+     "d": "Plan and findings, kept across /compact and new sessions.",
+     "story": [
+      "The agent writes this as it works: the plan at the top, one line per finding.",
+      {
+       "file": "scratchpad/NOTES.md",
+       "code": [
+        "# Task: invoice dispute T-482",
+        "## Plan",
+        "1. Find invoice INV-2041 and its order.",
+        "2. Check refund_policy.md on partial refunds.",
+        "## Findings",
+        "- INV-2041: paid in full, $47.50; order A-1001 shipped.",
+        "- refund_policy.md 3: over $500 a person approves.",
+        "## Done",
+        "- Invoice found; nothing owed."
+       ]
+      },
+      "After `/compact` or `/clear`, say \"Go on with the task\": CLAUDE.md tells it to read this file first, so it picks up where it was."
+     ],
+     "see": [
+      {
+       "label": "Scenario 4: the agent's scratchpad",
+       "to": "live-example4#/agent/scratchpad.py"
+      }
+     ],
+     "ccer": [
+      "context"
+     ]
+    }
+   ],
+   "story": [
+    "Claude Code has no built-in scratchpad: this is a convention. CLAUDE.md tells the agent to keep its plan and findings here, so a long task survives `/compact`, `/clear` and a new session. `.gitignore` keeps the folder out of git.",
+    {
+     "file": "Run",
+     "code": [
+      "mkdir scratchpad"
+     ]
+    }
+   ],
+   "ccer": [
+    "context"
+   ]
+  },
+  {
+   "n": "src",
+   "d": "The code, as an installable package (the src layout).",
+   "kids": [
+    {
+     "n": "support_agent",
+     "d": "The package: coordinator, sub-agents, hooks and the MCP server.",
+     "kids": [
+      {
+       "n": "__init__.py",
+       "d": "Marks the folder as a Python package, so it can be imported.",
+       "story": [
+        "One line, a docstring that says what the package holds. Python needs the file to import the folder as a package (`from support_agent.hooks import ...`).",
+        {
+         "file": "src/support_agent/__init__.py",
+         "code": [
+          "\"\"\"The customer support agent: orders, refunds and invoices.\"\"\""
+         ]
+        }
+       ]
+      },
+      {
+       "n": "hooks",
+       "d": "Hooks as Python functions, for agents run from code.",
+       "kids": [
+        {
+         "n": "__init__.py",
+         "d": "Marks the folder as a Python package, so it can be imported.",
+         "story": [
+          "One line, a docstring that says what the package holds. Python needs the file to import the folder as a package (`from support_agent.hooks import ...`).",
+          {
+           "file": "src/support_agent/hooks/__init__.py",
+           "code": [
+            "\"\"\"Hooks for agents run from code (the Agent SDK).\"\"\""
+           ]
+          }
+         ]
+        },
+        {
+         "n": "refund_guard.py",
+         "d": "The same $500 rule as an Agent SDK hook function.",
+         "story": [
+          "For agents you run from code. The callback takes `(input_data, tool_use_id, context)`; return `{}` to let the call run, or a `deny` decision inside `hookSpecificOutput`.",
+          {
+           "file": "src/support_agent/hooks/refund_guard.py",
+           "code": [
+            "\"\"\"",
+            "The refund guard as an Agent SDK hook, for agents run from code.",
+            "",
+            "orchestrator/coordinator.py passes it in ClaudeAgentOptions(hooks=...).",
+            "Same rule as .claude/hooks/refund_guard.py, which Claude Code runs.",
+            "\"\"\"",
+            "",
+            "LIMIT = 500",
+            "",
+            "",
+            "async def refund_guard(input_data, tool_use_id, context):",
+            "    \"\"\"PreToolUse: deny a refund over the limit; {} lets the call run.\"\"\"",
+            "    amount = input_data[\"tool_input\"].get(\"amount\", 0)",
+            "    if amount <= LIMIT:",
+            "        return {}",
+            "    return {\"hookSpecificOutput\": {",
+            "        \"hookEventName\": input_data[\"hook_event_name\"],",
+            "        \"permissionDecision\": \"deny\",",
+            "        \"permissionDecisionReason\": f\"Refunds over ${LIMIT} need a person: escalate.\",",
+            "    }}"
+           ]
+          },
+          "The coordinator registers it with `HookMatcher(matcher=\"mcp__support__process_refund\", hooks=[refund_guard])`. `tests/unit/test_refund_guard.py` checks both answers."
+         ],
+         "ccer": [
+          "hooks"
+         ]
+        }
+       ],
+       "story": [
+        "Claude Code runs the hook scripts in `.claude/hooks/`. Agents you run from code with the Agent SDK take hooks as functions instead: they live here."
+       ],
+       "ccer": [
+        "hooks"
+       ]
+      },
+      {
+       "n": "mcp_server",
+       "d": "Our MCP server: the tools the agent calls.",
+       "kids": [
+        {
+         "n": "CLAUDE.md",
+         "d": "Memory for this folder: loads when the model works in mcp_server/.",
+         "story": [
+          "A CLAUDE.md in a sub-folder loads only when the model works on files there, so server rules don't cost context elsewhere.",
+          {
+           "file": "src/support_agent/mcp_server/CLAUDE.md",
+           "code": [
+            "# The MCP server",
+            "- One module per group of tools in tools/; register it in server.py.",
+            "- A tool's docstring says what it does and when to use it.",
+            "- Raise ToolError with what the model should do next."
+           ]
+          }
+         ],
+         "ccer": [
+          "claude-md"
+         ]
+        },
+        {
+         "n": "__init__.py",
+         "d": "Marks the folder as a Python package, so it can be imported.",
+         "story": [
+          "One line, a docstring that says what the package holds. Python needs the file to import the folder as a package (`from support_agent.hooks import ...`).",
+          {
+           "file": "src/support_agent/mcp_server/__init__.py",
+           "code": [
+            "\"\"\"The support MCP server and its tools.\"\"\""
+           ]
+          }
+         ]
+        },
+        {
+         "n": "server.py",
+         "d": "The MCP server: offers the order and invoice tools.",
+         "story": [
+          "You are setting up your own tools for the agent. Version 2 of the MCP SDK names the server class `MCPServer` (it was `FastMCP`); Python 3.11 or newer.",
+          {
+           "file": "src/support_agent/mcp_server/server.py",
+           "code": [
+            "\"\"\"",
+            "The support MCP server: offers the order and invoice tools.",
+            "",
+            "Claude Code starts it from .mcp.json; the Agent SDK from mcp_servers=.",
+            "The model sees each tool as mcp__support__<name>.",
+            "",
+            "Run:",
+            "  python -m support_agent.mcp_server.server     serves the tools over stdio",
+            "\"\"\"",
+            "",
+            "from mcp.server.mcpserver import MCPServer",
+            "",
+            "from support_agent.mcp_server.tools import invoices, orders",
+            "",
+            "mcp = MCPServer(\"support\")",
+            "",
+            "for tool in (orders.lookup_order, orders.process_refund, invoices.get_invoice):",
+            "    mcp.tool()(tool)",
+            "",
+            "",
+            "if __name__ == \"__main__\":",
+            "    mcp.run(transport=\"stdio\")"
+           ]
+          },
+          "Each `mcp.tool()` turns a function into a tool. Claude Code starts the server from `.mcp.json`; the model sees `mcp__support__lookup_order`, `mcp__support__process_refund` and `mcp__support__get_invoice`. Try it on its own: it waits silently on stdin (Ctrl+C to stop).",
+          {
+           "file": "Run",
+           "code": [
+            "python -m support_agent.mcp_server.server"
+           ]
+          }
+         ],
+         "see": [
+          {
+           "label": "Scenario 1: the support server",
+           "to": "live-example1#/mcp_server/server.py"
+          }
+         ],
+         "ccer": [
+          "mcp"
+         ]
+        },
+        {
+         "n": "tools",
+         "d": "The tools: one module per group (orders, invoices).",
+         "kids": [
+          {
+           "n": "__init__.py",
+           "d": "Marks the folder as a Python package, so it can be imported.",
+           "story": [
+            "One line, a docstring that says what the package holds. Python needs the file to import the folder as a package (`from support_agent.hooks import ...`).",
+            {
+             "file": "src/support_agent/mcp_server/tools/__init__.py",
+             "code": [
+              "\"\"\"One module per group of tools: orders, invoices.\"\"\""
+             ]
+            }
+           ]
+          },
+          {
+           "n": "invoices.py",
+           "d": "Tool: get_invoice, with what is still owed.",
+           "story": [
+            "One tool. Its docstring is the description the model chooses by: say what it returns and the id's shape.",
+            {
+             "file": "src/support_agent/mcp_server/tools/invoices.py",
+             "code": [
+              "\"\"\"",
+              "Invoice tools: find an invoice and what is still owed on it.",
+              "",
+              "server.py registers get_invoice as an MCP tool.",
+              "\"\"\"",
+              "",
+              "from mcp.server.mcpserver.exceptions import ToolError",
+              "",
+              "INVOICES = {\"INV-2041\": {\"order\": \"A-1001\", \"total\": 47.50, \"paid\": 47.50, \"due\": \"2026-12-31\"}}",
+              "",
+              "",
+              "def get_invoice(invoice_id: str) -> dict:",
+              "    \"\"\"Get one invoice by its id (INV-2041): total, paid and due date.\"\"\"",
+              "    if invoice_id not in INVOICES:",
+              "        raise ToolError(f\"No invoice {invoice_id}. Invoice ids start with INV-.\")",
+              "    invoice = INVOICES[invoice_id]",
+              "    return {**invoice, \"owed\": round(invoice[\"total\"] - invoice[\"paid\"], 2)}"
+             ]
+            },
+            "An unknown id raises `ToolError`: the model gets an error result with what to do next, not a crash."
+           ],
+           "ccer": [
+            "tool-design",
+            "structured-errors"
+           ]
+          },
+          {
+           "n": "orders.py",
+           "d": "Tools: lookup_order and process_refund.",
+           "story": [
+            "Two tools, kept separate: look up first, then refund. The docstrings say the order.",
+            {
+             "file": "src/support_agent/mcp_server/tools/orders.py",
+             "code": [
+              "\"\"\"",
+              "Order tools: look an order up, refund part or all of it.",
+              "",
+              "server.py registers each function as an MCP tool. A ToolError",
+              "tells the model what went wrong and what to do next.",
+              "\"\"\"",
+              "",
+              "from mcp.server.mcpserver.exceptions import ToolError",
+              "",
+              "ORDERS = {\"A-1001\": {\"customer\": \"C-7\", \"total\": 47.50, \"status\": \"shipped\"}}",
+              "",
+              "",
+              "def lookup_order(order_id: str) -> dict:",
+              "    \"\"\"Get one order by its id (A-1001). Use before any refund.\"\"\"",
+              "    if order_id not in ORDERS:",
+              "        raise ToolError(f\"No order {order_id}. Ask the customer to check the id.\")",
+              "    return ORDERS[order_id]",
+              "",
+              "",
+              "def process_refund(order_id: str, amount: float) -> str:",
+              "    \"\"\"Refund part or all of an order. Only after lookup_order.\"\"\"",
+              "    order = lookup_order(order_id)",
+              "    if amount > order[\"total\"]:",
+              "        raise ToolError(f\"{amount:.2f} is more than the order total {order['total']:.2f}.\")",
+              "    return f\"Refunded ${amount:.2f} on {order_id}.\""
+             ]
+            },
+            "`process_refund` checks the amount against the order total itself; the $500 rule is the hook's job, so it holds even if the model skips a step."
+           ],
+           "see": [
+            {
+             "label": "Scenario 1: tool schemas",
+             "to": "live-example1#/mcp_server/schemas.py"
+            }
+           ],
+           "ccer": [
+            "tool-design",
+            "structured-errors"
+           ]
+          }
+         ],
+         "story": [
+          "Plain functions. A function's name, typed inputs and docstring become the tool the model sees."
+         ],
+         "ccer": [
+          "tool-design"
+         ]
+        }
+       ],
+       "story": [
+        "`server.py` starts the server; `tools/` holds one module per group of tools. Its own CLAUDE.md loads when the model works in this folder."
+       ],
+       "ccer": [
+        "mcp"
+       ]
+      },
+      {
+       "n": "orchestrator",
+       "d": "The coordinator: the agent that owns the ticket.",
+       "kids": [
+        {
+         "n": "__init__.py",
+         "d": "Marks the folder as a Python package, so it can be imported.",
+         "story": [
+          "One line, a docstring that says what the package holds. Python needs the file to import the folder as a package (`from support_agent.hooks import ...`).",
+          {
+           "file": "src/support_agent/orchestrator/__init__.py",
+           "code": [
+            "\"\"\"The coordinator agent.\"\"\""
+           ]
+          }
+         ]
+        },
+        {
+         "n": "coordinator.py",
+         "d": "The coordinator: runs the ticket, hands work to sub-agents.",
+         "story": [
+          "You are setting up the agent that owns the ticket, on the Agent SDK (it brings Claude Code with it). Set `ANTHROPIC_API_KEY` in your shell first.",
+          {
+           "file": "src/support_agent/orchestrator/coordinator.py",
+           "code": [
+            "\"\"\"",
+            "The coordinator: the agent that owns the ticket.",
+            "",
+            "It talks to the customer and hands lookups and policy checks to",
+            "sub-agents; the refund guard runs before every refund.",
+            "",
+            "Run:",
+            "  python -m support_agent.orchestrator.coordinator \"Refund order A-1001\"",
+            "\"\"\"",
+            "",
+            "import asyncio",
+            "import sys",
+            "",
+            "from claude_agent_sdk import ClaudeAgentOptions, HookMatcher, query",
+            "",
+            "from support_agent.hooks.refund_guard import refund_guard",
+            "from support_agent.subagents.definitions import AGENTS",
+            "",
+            "SERVER = {\"command\": \"python\", \"args\": [\"-m\", \"support_agent.mcp_server.server\"]}",
+            "",
+            "OPTIONS = ClaudeAgentOptions(",
+            "    system_prompt=\"You resolve support tickets. Delegate lookups and policy checks.\",",
+            "    agents=AGENTS,",
+            "    mcp_servers={\"support\": SERVER},",
+            "    allowed_tools=[\"Agent\", \"Read\", \"mcp__support__lookup_order\", \"mcp__support__process_refund\"],",
+            "    hooks={\"PreToolUse\": [HookMatcher(matcher=\"mcp__support__process_refund\", hooks=[refund_guard])]},",
+            ")",
+            "",
+            "",
+            "async def main(ticket: str) -> None:",
+            "    async for message in query(prompt=ticket, options=OPTIONS):",
+            "        print(message)",
+            "",
+            "",
+            "if __name__ == \"__main__\":",
+            "    asyncio.run(main(\" \".join(sys.argv[1:]) or \"Refund order A-1001\"))"
+           ]
+          },
+          "`agents=` is the team; `\"Agent\"` in `allowed_tools` is the tool that starts a sub-agent; `hooks=` puts the refund guard before every refund. A sub-agent sees none of this conversation: put the order id and the customer's words in the task you give it.",
+          {
+           "file": "Run",
+           "code": [
+            "python -m support_agent.orchestrator.coordinator \"Refund order A-1001\""
+           ]
+          }
+         ],
+         "see": [
+          {
+           "label": "Scenario 3: the coordinator",
+           "to": "live-example3#/coordinator/loop.py"
+          }
+         ],
+         "ccer": [
+          "orchestration"
+         ]
+        }
+       ],
+       "story": [
+        "The one agent that talks to the customer, splits the work and hands parts to sub-agents. In Claude Code the main session plays this part."
+       ],
+       "ccer": [
+        "orchestration"
+       ]
+      },
+      {
+       "n": "subagents",
+       "d": "The sub-agents, defined in code for the Agent SDK.",
+       "kids": [
+        {
+         "n": "__init__.py",
+         "d": "Marks the folder as a Python package, so it can be imported.",
+         "story": [
+          "One line, a docstring that says what the package holds. Python needs the file to import the folder as a package (`from support_agent.hooks import ...`).",
+          {
+           "file": "src/support_agent/subagents/__init__.py",
+           "code": [
+            "\"\"\"The sub-agents the coordinator hands work to.\"\"\""
+           ]
+          }
+         ]
+        },
+        {
+         "n": "definitions.py",
+         "d": "AgentDefinition per sub-agent, for the coordinator.",
+         "story": [
+          "The Agent SDK's form of `.claude/agents/*.md`: description, prompt, tools and model.",
+          {
+           "file": "src/support_agent/subagents/definitions.py",
+           "code": [
+            "\"\"\"",
+            "The sub-agents the coordinator can hand work to, defined in code.",
+            "",
+            "Each gets only its own prompt and tools, none of the coordinator's",
+            "conversation: the coordinator puts what it needs in the task text.",
+            "\"\"\"",
+            "",
+            "from claude_agent_sdk import AgentDefinition",
+            "",
+            "AGENTS = {",
+            "    \"invoice-lookup\": AgentDefinition(",
+            "        description=\"Finds an invoice and what is still owed. Use for any invoice question.\",",
+            "        prompt=\"You look up invoices with get_invoice and report the facts only.\",",
+            "        tools=[\"mcp__support__get_invoice\", \"mcp__support__lookup_order\"],",
+            "        model=\"haiku\",",
+            "    ),",
+            "    \"policy-checker\": AgentDefinition(",
+            "        description=\"Checks a refund against policies/refund_policy.md.\",",
+            "        prompt=\"Read the refund policy and say if the refund is allowed, and why.\",",
+            "        tools=[\"Read\"],",
+            "    ),",
+            "}"
+           ]
+          },
+          "Field names with two words keep camelCase (`disallowedTools`, `maxTurns`)."
+         ],
+         "see": [
+          {
+           "label": "Scenario 3: sub-agents in code",
+           "to": "live-example3#/subagents/README.md"
+          }
+         ],
+         "ccer": [
+          "subagents"
+         ]
+        }
+       ],
+       "story": [
+        "The same helpers as `.claude/agents/`, as `AgentDefinition` objects the coordinator passes in `agents=`."
+       ],
+       "ccer": [
+        "subagents"
+       ]
+      }
+     ],
+     "story": [
+      "Each part is a sub-package, imported by its full name (`support_agent.mcp_server.server`)."
+     ]
+    }
+   ],
+   "story": [
+    "The package sits in `src/`, so it is imported from the installed copy, never by accident from the current folder. `pip install -e .` installs it in place: edits take effect at once.",
+    {
+     "file": "Run",
+     "code": [
+      "pip install -e ."
+     ]
+    }
+   ]
+  },
+  {
+   "n": "tests",
+   "d": "unittest: one test per rule.",
+   "kids": [
+    {
+     "n": "__init__.py",
+     "d": "Makes tests/ a package, so discover finds the sub-folders.",
+     "story": [
+      "Empty. `unittest discover` only walks into folders that are packages."
+     ]
     },
     {
-     "do": "Know the order.",
-     "why": "deny first, then ask, then allow; a deny in any file blocks an allow in another. A hook can't loosen a deny rule."
-    }
-   ],
-   "check": [
-    "`/permissions` lists the rules in effect and where each comes from.",
-    "Ask the model to read .env: it is refused."
-   ],
-   "see": [
+     "n": "integration",
+     "d": "Tests that start the real MCP server.",
+     "kids": [
+      {
+       "n": "__init__.py",
+       "d": "Makes the folder a test package.",
+       "story": [
+        "Empty, as `tests/__init__.py`."
+       ]
+      },
+      {
+       "n": "test_mcp_server.py",
+       "d": "Starts the real server: lists its tools, checks an error result.",
+       "story": [
+        "The test talks to the server exactly as Claude Code does: over stdio, with the MCP client.",
+        {
+         "file": "tests/integration/test_mcp_server.py",
+         "code": [
+          "\"\"\"The MCP server, started for real: its tools and its error results.\"\"\"",
+          "",
+          "import asyncio",
+          "import sys",
+          "import unittest",
+          "",
+          "from mcp import ClientSession, StdioServerParameters",
+          "from mcp.client.stdio import stdio_client",
+          "",
+          "SERVER = StdioServerParameters(command=sys.executable, args=[\"-m\", \"support_agent.mcp_server.server\"])",
+          "",
+          "",
+          "async def call(name, args):",
+          "    async with stdio_client(SERVER) as (read, write):",
+          "        async with ClientSession(read, write) as session:",
+          "            await session.initialize()",
+          "            tools = [t.name for t in (await session.list_tools()).tools]",
+          "            return tools, await session.call_tool(name, args)",
+          "",
+          "",
+          "class McpServerTest(unittest.TestCase):",
+          "    def test_lists_the_tools(self):",
+          "        tools, _ = asyncio.run(call(\"lookup_order\", {\"order_id\": \"A-1001\"}))",
+          "        self.assertEqual(sorted(tools), [\"get_invoice\", \"lookup_order\", \"process_refund\"])",
+          "",
+          "    def test_unknown_invoice_is_an_error_result(self):",
+          "        _, result = asyncio.run(call(\"get_invoice\", {\"invoice_id\": \"X-1\"}))",
+          "        self.assertTrue(result.is_error)",
+          "",
+          "",
+          "if __name__ == \"__main__\":",
+          "    unittest.main()"
+         ]
+        }
+       ]
+      }
+     ],
+     "story": [
+      "Slower: each test starts the server and talks to it over stdio, as Claude Code does."
+     ]
+    },
     {
-     "label": "Scenario 1: settings.json",
-     "to": "live-example1#/.claude/settings.json"
+     "n": "unit",
+     "d": "Fast tests of one function each.",
+     "kids": [
+      {
+       "n": "__init__.py",
+       "d": "Makes the folder a test package.",
+       "story": [
+        "Empty, as `tests/__init__.py`."
+       ]
+      },
+      {
+       "n": "test_refund_guard.py",
+       "d": "A $900 refund is denied; $40 goes through.",
+       "story": [
+        "One test per rule: the hook's two answers.",
+        {
+         "file": "tests/unit/test_refund_guard.py",
+         "code": [
+          "\"\"\"The refund guard: over $500 is denied, the rest goes through.\"\"\"",
+          "",
+          "import asyncio",
+          "import unittest",
+          "",
+          "from support_agent.hooks.refund_guard import refund_guard",
+          "",
+          "",
+          "def decide(amount):",
+          "    event = {\"hook_event_name\": \"PreToolUse\", \"tool_input\": {\"order_id\": \"A-1001\", \"amount\": amount}}",
+          "    return asyncio.run(refund_guard(event, \"call-1\", None))",
+          "",
+          "",
+          "class RefundGuardTest(unittest.TestCase):",
+          "    def test_big_refund_is_denied(self):",
+          "        decision = decide(900)[\"hookSpecificOutput\"][\"permissionDecision\"]",
+          "        self.assertEqual(decision, \"deny\")",
+          "",
+          "    def test_small_refund_goes_through(self):",
+          "        self.assertEqual(decide(40), {})",
+          "",
+          "",
+          "if __name__ == \"__main__\":",
+          "    unittest.main()"
+         ]
+        },
+        {
+         "file": "Run",
+         "code": [
+          "python -m unittest discover -s tests -t ."
+         ]
+        }
+       ]
+      }
+     ],
+     "story": [
+      "No server, no network, no key: they run in milliseconds."
+     ]
     }
    ],
-   "ccer": "enforcement"
+   "story": [
+    "The standard library's `unittest`, no extra package. `discover` finds every `test_*.py` under `tests/`.",
+    {
+     "file": "Run",
+     "code": [
+      "python -m unittest discover -s tests -t ."
+     ]
+    }
+   ]
+  }
+ ],
+ "home": [
+  {
+   "n": ".claude",
+   "d": "Your own Claude Code folder: applies to every project.",
+   "story": [
+    "The same parts as a project's `.claude/`, for you alone, in every project. Not in any repo."
+   ],
+   "kids": [
+    {
+     "n": "agents",
+     "d": "Your sub-agents, in every project.",
+     "story": [
+      "Same format as `.claude/agents/`."
+     ],
+     "kids": [],
+     "ccer": [
+      "subagents"
+     ]
+    },
+    {
+     "n": "commands",
+     "d": "Your slash commands, in every project.",
+     "story": [
+      "Same format as `.claude/commands/`. Team commands belong in the repo instead."
+     ],
+     "kids": []
+    },
+    {
+     "n": "skills",
+     "d": "Your skills, in every project.",
+     "story": [
+      "Same format as `.claude/skills/`."
+     ],
+     "kids": []
+    },
+    {
+     "n": "CLAUDE.md",
+     "d": "Your memory for every project.",
+     "story": [
+      "Your own preferences: how you like answers, your tools. Team conventions go in the project CLAUDE.md."
+     ],
+     "ccer": [
+      "claude-md"
+     ]
+    },
+    {
+     "n": "settings.json",
+     "d": "Your settings and hooks for every project.",
+     "story": [
+      "Lowest precedence: a project's files override it, and lists merge."
+     ]
+    }
+   ]
+  },
+  {
+   "n": ".claude.json",
+   "d": "MCP servers added with --scope user or local, and Claude Code's state.",
+   "story": [
+    "`claude mcp add --scope user` puts a server here for all your projects; `--scope local` (the default) for this project, only you. Claude Code manages the file: add servers with the command, not by hand."
+   ],
+   "ccer": [
+    "mcp"
+   ]
   }
  ]
 }

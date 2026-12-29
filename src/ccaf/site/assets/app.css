@@ -1898,9 +1898,9 @@ html:not(.js) .assess-bar, html:not(.js) .assess-result { display: none; }
 .rmap-row.is-sel { background: var(--rm-sel); }
 .rmap-row.is-sel::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--accent); }
 .rmap-chev { flex: none; width: 16px; height: 16px; color: var(--rm-head); transition: transform .12s; }
-.is-open > .rmap-row .rmap-chev { transform: rotate(90deg); }
+.is-open > .rmap-row .rmap-chev, .is-reveal > .rmap-row .rmap-chev { transform: rotate(90deg); }
 .rmap-chev-gap { flex: none; width: 16px; }
-.rmap-node:not(.is-open) > ul { display: none; }
+.rmap-node:not(.is-open):not(.is-reveal) > ul { display: none; }
 .rmap-name { flex: none; }
 .is-dir > .rmap-row .rmap-name { font-weight: 600; }
 .is-parent > .rmap-row .rmap-name { color: var(--accent-text); }
@@ -1908,8 +1908,8 @@ html:not(.js) .assess-bar, html:not(.js) .assess-result { display: none; }
 .rmap-ico { flex: none; display: inline-grid; width: 16px; height: 16px; color: #c08a2c; }
 [data-theme="dark"] .rmap-ico { color: #dcb67a; }
 .rmap-ico svg { width: 16px; height: 16px; }
-.rmap-ico .wide, .is-open > .rmap-row .rmap-ico .shut { display: none; }
-.is-open > .rmap-row .rmap-ico .wide { display: inline; }
+.rmap-ico .wide, .is-open > .rmap-row .rmap-ico .shut, .is-reveal > .rmap-row .rmap-ico .shut { display: none; }
+.is-open > .rmap-row .rmap-ico .wide, .is-reveal > .rmap-row .rmap-ico .wide { display: inline; }
 .rmap-badge { flex: none; display: inline-grid; place-items: center; min-width: 24px; height: 15px; padding: 0 2px; font: 700 .56rem/1 var(--mono); color: #fff; background: #5b6470; border-radius: 3px; }
 .rmap-badge[data-b="PY"] { background: #3b6fd4; }
 .rmap-badge[data-b="{}"] { background: #b7791f; }
@@ -1921,7 +1921,8 @@ html:not(.js) .assess-bar, html:not(.js) .assess-result { display: none; }
 
 /* The editor: a tab, the path, then what you set up in that file. */
 .rmap-pane[hidden] { display: none; }
-.rmap-tab { position: sticky; top: calc(var(--topbar-h) + 2px); z-index: 2; border-radius: var(--radius) var(--radius) 0 0; display: flex; align-items: center; gap: 7px; padding: 0 12px; height: 36px; background: var(--rm-side); border-bottom: 1px solid var(--border-strong); }
+/* Pinned flush under the top bar; the shadow fills the reading-progress strip and the rounded corners behind it. */
+.rmap-tab { position: sticky; top: var(--topbar-h); z-index: 2; border-radius: var(--radius) var(--radius) 0 0; box-shadow: 0 -2px 0 var(--bg), 0 -12px 0 var(--bg); display: flex; align-items: center; gap: 7px; padding: 0 12px; height: 36px; background: var(--rm-side); border-bottom: 1px solid var(--border-strong); }
 .rmap-tab-name { align-self: stretch; display: flex; align-items: center; margin: 0 0 -1px; padding: 0 2px; font: 600 13px var(--mono); color: var(--rm-text); border-bottom: 2px solid var(--accent); }
 .rmap-back { margin-left: auto; padding: 3px 10px; font: inherit; font-size: var(--fs-meta); font-weight: 600; color: var(--accent-text); background: var(--surface); border: 1px solid var(--accent); border-radius: 999px; cursor: pointer; }
 .rmap-crumbs { margin: 0; padding: 6px 18px; font-family: var(--mono); font-size: var(--fs-tiny); color: var(--rm-head); border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
@@ -1940,7 +1941,10 @@ html:not(.js) .assess-bar, html:not(.js) .assess-result { display: none; }
 .rmap-fix { font-size: var(--fs-small); }
 .rmap-fix::before { content: "\2713  Do: "; font-weight: 700; color: var(--correct-text); }
 .rmap-see { margin: 14px 0 0; padding-top: 10px; font-size: var(--fs-small); color: var(--rm-head); border-top: 1px solid var(--border); }
+/* Print: the Explorer (in the left pane, which print hides elsewhere) above the open file. */
 @media print {
-  .rmap-pane[hidden] { display: block; break-inside: avoid; }
-  .rmap-back { display: none; }
+  .layout:has(.rmap-explorer) { display: block; }
+  #railLeft:has(.rmap-explorer) { display: block !important; position: static; width: auto; height: auto; overflow: visible; border: 0; transform: none; visibility: visible; }
+  .rmap-home, .rmap-back { display: none; }
+  .rmap-tab { position: static; box-shadow: none; }
 }

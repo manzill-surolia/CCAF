@@ -135,7 +135,8 @@
     filter.addEventListener("focus", reveal);
     // Esc clears the filter; Enter opens the first page still listed.
     filter.addEventListener("keydown", function (e) {
-      if (e.key === "Escape") { filter.value = ""; apply(); filter.blur(); }
+      // An input event, so every listener reruns (the Repo Map filters its tree on it).
+      if (e.key === "Escape") { filter.value = ""; filter.dispatchEvent(new Event("input")); filter.blur(); }
       if (e.key === "Enter") {
         var first = document.querySelector(".nav-link:not(.is-hidden)");
         if (first) first.click();
@@ -751,13 +752,16 @@
       if (!row) return;
       var li = row.parentNode;
       var chev = e.target.closest(".rmap-chev");
+      // A chevron, or a folder whose pane is already shown, folds or unfolds it and nothing else.
       if (li.classList.contains("is-dir") && (chev || row.classList.contains("is-sel"))) {
+        li.classList.remove("is-reveal");
         var open = li.classList.toggle("is-open");
         row.setAttribute("aria-expanded", open ? "true" : "false");
-        if (chev) return;
+        return;
       }
       rmapShow(row.getAttribute("data-pane"), true);
-      if (history.replaceState) history.replaceState(null, "", "#" + row.getAttribute("data-pane"));
+      // window.history: `history` in this IIFE is the assistant's chat history.
+      if (window.history.replaceState) window.history.replaceState(null, "", "#" + row.getAttribute("data-pane"));
       closeDrawers();
     });
 
@@ -769,17 +773,29 @@
     // The topbar filter narrows the Explorer by name; a match keeps the folders above it.
     if (filter) {
       filter.placeholder = "Filter files\u2026";
+      // The rows whose name holds the query; is-reveal shows a folder's list without changing the user's fold.
+      var rmapMatches = [];
       filter.addEventListener("input", function () {
         var q = filter.value.trim().toLowerCase();
-        rmapEach(".rmap-explorer .rmap-node", function (li) { li.hidden = !!q; });
+        rmapEach(".rmap-explorer .rmap-node", function (li) { li.hidden = !!q; li.classList.remove("is-reveal"); });
+        rmapMatches = [];
         if (!q) return;
         rmapEach(".rmap-explorer .rmap-row", function (row) {
           if (row.querySelector(".rmap-name").textContent.toLowerCase().indexOf(q) === -1) return;
+          rmapMatches.push(row);
+          // A folder that matches shows everything in it.
+          Array.prototype.forEach.call(row.parentNode.querySelectorAll(".rmap-node"), function (n) { n.hidden = false; });
           for (var li = row.parentNode; li; li = li.parentNode.closest(".rmap-node")) {
             li.hidden = false;
-            li.classList.add("is-open");
+            if (li !== row.parentNode) li.classList.add("is-reveal");
           }
         });
+      });
+      // Enter opens the first file that matches (else the first folder), as Enter opens a page elsewhere.
+      filter.addEventListener("keydown", function (e) {
+        if (e.key !== "Enter" || !rmapMatches.length) return;
+        var file = rmapMatches.filter(function (r) { return !r.parentNode.classList.contains("is-dir"); })[0];
+        (file || rmapMatches[0]).click();
       });
     }
 

@@ -199,8 +199,8 @@ def rail(data: dict) -> str:
     repo, home = (_row(path, n, 0, base) for path, base, n in _roots(data))
     back = (f'<a class="rmap-home" href="{LIBRARY_ENTRY}" title="Back to this page in the CCAF-Architect '
             f'library\'s menu">\u2190 CCAF-Architect Library</a>')
-    return (f'{back}<div class="rmap-explorer" aria-label="Files of {A(data["repo"])}">'
-            f'<p class="rmap-ex-head">Explorer</p><ul class="rmap-tree">{repo}{home}</ul></div>')
+    return (f'{back}<nav class="rmap-explorer" aria-label="Files of {A(data["repo"])}">'
+            f'<p class="rmap-ex-head">Explorer</p><ul class="rmap-tree">{repo}{home}</ul></nav>')
 
 
 # ---------------------------------------------------------------- the editor

@@ -34,6 +34,7 @@ import associate  # noqa: E402  (the Associate exam's practice assessments)
 import course_merge  # noqa: E402  (the course guide: the home page's domain weights)
 import final_sheet  # noqa: E402  (the Final Cheat Sheet, last in the menu)
 import mindmap  # noqa: E402  (the whole exam on one map, before the Final Cheat Sheet)
+import ccer  # noqa: E402  (each topic in plain English, then Code, Configuration, Extensibility, Runtime)
 
 # Paths are resolved from this file, so the script works from any directory.
 HERE = Path(__file__).parent
@@ -609,7 +610,7 @@ def index_html(pages: list[dict], nav: str, ver: str) -> str:
         if p["group"] == ASSESS_GROUP:
             n_tasks = len({it["task"] for it in p["items"]})
             bits.append(f'{len(p["items"])} questions \u00b7 {n_tasks} tasks \u00b7 {len(p["form"]["scenarios"])} scenarios')
-        elif p["group"] in (mindmap.GROUP, final_sheet.GROUP):
+        elif p["group"] in (mindmap.GROUP, ccer.GROUP, final_sheet.GROUP):
             bits.append(p["meta"])
         elif p["group"] == associate.GROUP:
             bits.append(f'{len(p["items"])} questions \u00b7 {len({it["skill"] for it in p["items"]})} skills \u00b7 '
@@ -673,7 +674,7 @@ COURSE_BOX = ""  # "Exam at a glance" for the home page, set by main() from the 
 
 def is_content(p: dict) -> bool:
     """A page parsed from a workbook sheet: a scenario or a task statement."""
-    return p["group"] not in (ASSESS_GROUP, associate.GROUP, mindmap.GROUP, final_sheet.GROUP)
+    return p["group"] not in (ASSESS_GROUP, associate.GROUP, mindmap.GROUP, ccer.GROUP, final_sheet.GROUP)
 
 
 ASSESS_TITLE = "Practice exam: full syllabus"  # also the address: /CCAF/full-syllabus/assessment<N>
@@ -1071,6 +1072,12 @@ def mindmap_html(p: dict, pages: list[dict], nav: str, config: dict, ver: str) -
     return doc_shell(p, pages, nav, config, ver, "mindmap", *mindmap.render(p, load_concepts(), DOMAINS, WORKFLOWS, link))
 
 
+def ccer_html(p: dict, pages: list[dict], nav: str, config: dict, ver: str) -> str:
+    """The CCER page (ccer.py) in the site frame."""
+    link = lambda to: final_sheet.link_for(to, live_page, code_href)  # noqa: E731
+    return doc_shell(p, pages, nav, config, ver, "ccer", *ccer.render(p, ccer.load(), DOMAINS, link))
+
+
 def final_html(p: dict, pages: list[dict], nav: str, config: dict, ver: str) -> str:
     """The Final Cheat Sheet (final_sheet.py) in the site frame, with its Print button."""
     tools = ' <button class="cs-print" type="button">Print / save as PDF</button>'
@@ -1145,10 +1152,12 @@ def main() -> int:
     pages += assessment_pages(forms, len(pages) + 1)
     blueprint, assoc_forms, assoc_warn = associate.load()
     pages += associate_pages(blueprint, assoc_forms, len(pages) + 1)
-    # The Mindmap, then the Final Cheat Sheet: last in the menu, after the assessments.
+    # The Mindmap, the CCER page, then the Final Cheat Sheet: last in the menu, after the assessments.
     concepts = load_concepts()
     if concepts["tasks"]:
         pages.append(mindmap.page(concepts, DOMAINS, content, scenario_tasks(forms), len(pages) + 1))
+        if (ccer_data := ccer.load())["topics"]:
+            pages.append(ccer.page(ccer_data, DOMAINS, len(pages) + 1))
         pages.append(final_sheet.page(concepts, DOMAINS, course_merge._weights(course), len(pages) + 1))
     config = ai_config(load_env())
     ver = asset_version()
@@ -1162,7 +1171,7 @@ def main() -> int:
     site = Site(SITE, {p["slug"]: p["title"] for p in pages}, item="task", case="scenario", domains=DOMAINS, moved=moved)
     site.reset()
     rewrite = site.rewrite
-    own = [p for p in pages if p["slug"] not in moved]  # the practice assessments, the Mindmap, the Final Cheat Sheet
+    own = [p for p in pages if p["slug"] not in moved]  # the practice assessments, the Mindmap, CCER, the Final Cheat Sheet
 
     # data/index.json: a lightweight listing of every page and where its files live.
     index_payload = [
@@ -1179,7 +1188,7 @@ def main() -> int:
         json.dumps(index_payload, indent=2, ensure_ascii=False), encoding="utf-8"
     )
     renderers = {ASSESS_GROUP: assessment_html, associate.GROUP: associate_html, mindmap.GROUP: mindmap_html,
-                 final_sheet.GROUP: final_html}
+                 ccer.GROUP: ccer_html, final_sheet.GROUP: final_html}
     for p in own:
         # data/pages/<slug>.json: the canonical full content of the page.
         site.write(SITE / "data" / "pages" / f'{p["slug"]}.json',
@@ -1195,8 +1204,11 @@ def main() -> int:
     print(f"pages: {len(content)}" + (f" + {n_assess} practice assessments" if n_assess else "")
           + f" + {len(assoc_forms)} for the Associate exam")
     for p in pages:
-        if p["group"] in (mindmap.GROUP, final_sheet.GROUP):
+        if p["group"] in (mindmap.GROUP, ccer.GROUP, final_sheet.GROUP):
             print(f'{p["group"].lower()}: {p["meta"]}')
+    known = {final_sheet.task_tag(p["slug"]) for p in content if p["slug"].startswith("task-")}
+    for w in ccer.warnings(ccer.load(), known):
+        print(f"  ccer warning: {w}")
     kinds = Counter(b["kind"] for p in content for b in p["blocks"])
     print(f"blocks: {sum(kinds.values())}  {dict(kinds)}")
     s = NOTE_STATS

@@ -25,6 +25,7 @@ all lowercase after the exam code, with no `.html`.
 | Practice assessment (Associate) | `/CCAF/associate/assessment1` |
 | Mindmap | `/CCAF/mindmap` |
 | CCER: every concept as why, an animated flow, build, configure, anti-patterns, do | `/CCAF/ccer` |
+| Repo Map: one repo, what file goes where, with config, sample code and setup steps | `/CCAF/repo-map` |
 | Final Cheat Sheet | `/CCAF/final-cheat-sheet` |
 
 The rules are code in `src/sitekit.py`, the same file in every exam repo. A page has only its current address.
@@ -40,8 +41,8 @@ The rules are code in `src/sitekit.py`, the same file in every exam repo. A page
   A lecture the task already covers as well or better is left out. The build fails if a lecture is missing from the map.
 - Lectures that fit no task statement are not shown. The CCAF home shows the exam's format and domain weights from the
   course guide's overview.
-- The CCAF menu is Scenarios, the task statements by domain, Exercises, Practice Assessments (CCAF-Architect, then CCAF-Associate), then the Mindmap, CCER and
-  the Final Cheat Sheet; nothing else.
+- The CCAF menu is Scenarios, the task statements by domain, Exercises, Practice Assessments (CCAF-Architect, then CCAF-Associate), then the Mindmap, CCER, the
+  Repo Map and the Final Cheat Sheet; nothing else.
 
 ## Build and preview
 

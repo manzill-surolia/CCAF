@@ -42,7 +42,7 @@ Rules of thumb:
 
 - All lowercase after the exam code. No `.html`, and no trailing slash.
 - Use the full title as written on the page; don't shorten or reword it for the URL.
-- A page name may not be `assets`, `data`, `mindmap`, `ccer`, `final-cheat-sheet`, or a folder the AZ libraries' redirect pages use (`task`, `skill`, `domain`, `foundation`, `case-study`, `assessment`, `workflow`, `cheat-sheet`, `practice-exam`). The build stops if it is.
+- A page name may not be `assets`, `data`, `mindmap`, `ccer`, `repo-map`, `final-cheat-sheet`, or a folder the AZ libraries' redirect pages use (`task`, `skill`, `domain`, `foundation`, `case-study`, `assessment`, `workflow`, `cheat-sheet`, `practice-exam`). The build stops if it is.
 
 ## Every page type
 
@@ -61,6 +61,7 @@ Rules of thumb:
 | Hands-on exercise N (CCAF) | `<page-name>/exercise<N>` | `/CCAF/build-a-structured-data-extraction-pipeline/exercise3` |
 | Mindmap (the whole exam on one map) | `mindmap` | `/CCAF/mindmap`, `/AZ-700/mindmap` |
 | CCAF CCER (every concept: why, how it flows, build, configure, anti-patterns, do) | `ccer` | `/CCAF/ccer` |
+| CCAF Repo Map (one repo, what file goes where, with config, sample code and setup steps) | `repo-map` | `/CCAF/repo-map` |
 | CCAF Final Cheat Sheet (the exact names, exam traps, last-hour lines and anti-patterns on one page; last in the menu) | `final-cheat-sheet` | `/CCAF/final-cheat-sheet` |
 | Library home | `/<EXAM>/` | `/AZ-700/` |
 
@@ -93,6 +94,7 @@ A builder names pages by these slugs. `sitekit` turns them into the addresses ab
 | `cheatsheet-N` | Cheat sheet N (`cheatsheet-0` for foundations) |
 | `mindmap` | Mindmap |
 | `ccer` | CCER (CCAF) |
+| `repo-map` | Repo Map (CCAF) |
 
 A builder writes ordinary links between its pages (`task-3-2.html#step-1`); `Site.rewrite()` turns them into relative links to the published addresses.
 

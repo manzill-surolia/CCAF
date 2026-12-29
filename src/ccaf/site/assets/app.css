@@ -1821,3 +1821,48 @@ html:not(.js) .assess-bar, html:not(.js) .assess-result { display: none; }
 .glance-n { font-weight: 700; color: var(--accent-text); font-variant-numeric: tabular-nums; }
 .glance-w { font-weight: 650; text-align: right; font-variant-numeric: tabular-nums; }
 .glance-link { font-size: var(--fs-small); }
+
+/* ---------------------------------------------------------------- CCER */
+/* ccer.py: a card per topic under its domain. The plain-English story comes
+   first, full width; then "Setup", the four lenses one under another (no
+   grid), full width so a snippet line fits, each with its own colour (--lc) and a snippet of two
+   lines at most. Running text is weight 450 at 7:1 or more in both themes. */
+.ccer { --ccer-text: #20262d; --ccer-head: #4a5460; }
+[data-theme="dark"] .ccer { --ccer-text: #f3f5f8; --ccer-head: #c3cad4; }
+.ccer-lens--code { --lc: var(--dom-1); }
+.ccer-lens--config { --lc: var(--dom-2); }
+.ccer-lens--ext { --lc: var(--dom-3); }
+.ccer-lens--runtime { --lc: var(--dom-4); }
+.ccer-legend { display: block; margin: 0 0 22px; padding: 10px 14px; list-style: none; background: var(--bg-sunken); border: 1px solid var(--border); border-radius: var(--radius); font-size: var(--fs-small); font-weight: 450; color: var(--ccer-text); line-height: 1.5; }
+.ccer-legend li { margin: 0 0 6px; }
+.ccer-legend li:last-child { margin-bottom: 0; }
+.ccer-legend b { color: var(--lc); }
+.ccer-letter { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: 7px; font: 700 12px/1 var(--mono); color: #fff; background: var(--lc); border-radius: 5px; vertical-align: 1px; }
+[data-theme="dark"] .ccer-letter { color: #0f1115; }
+.ccer-dom { margin: 0 0 30px; }
+.ccer-dom-h.doc-h { margin-bottom: 12px; }
+.ccer-topic { margin: 0 0 18px; padding: 10px 16px 14px; background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--dc); border-radius: var(--radius); scroll-margin-top: calc(var(--topbar-h) + 16px); }
+.ccer-topic:target { outline: 2px solid var(--dc); outline-offset: 3px; }
+.ccer-topic-h.doc-h { margin: 2px 0 4px; font-size: 18px; scroll-margin-top: calc(var(--topbar-h) + 60px); }
+.ccer-topic-h.doc-h::after { content: none; }
+.ccer-tasks.mm-chips { margin: 4px 0 10px; }
+.ccer-scen-label { margin-left: 10px; }
+.ccer-scen.mm-chip { color: var(--ccer-text); border-color: var(--dc); }
+.prose .ccer h4, .ccer h4 { margin: 0 0 5px; font-size: var(--fs-label); font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--ccer-head); }
+.ccer-plain { padding: 10px 14px; background: color-mix(in srgb, var(--dc) 8%, var(--surface)); border-left: 4px solid var(--dc); border-radius: 8px; }
+.prose .ccer-plain p, .ccer-plain p { margin: 0; max-width: 78ch; font-size: 15.5px; font-weight: 450; line-height: 1.65; color: var(--ccer-text); }
+.ccer-setup-h { margin-top: 14px !important; }
+.ccer-lenses { display: block; }
+.ccer-lens { display: block; margin: 0 0 8px; padding: 8px 12px 10px; background: var(--bg-sunken); border: 1px solid var(--border); border-left: 3px solid var(--lc); border-radius: 8px; }
+.prose .ccer-lens h4, .ccer-lens h4 { display: flex; align-items: center; color: var(--lc); }
+.prose .ccer-lens p, .ccer-lens p { margin: 0 0 8px; font-size: var(--fs-read); font-weight: 450; line-height: 1.6; color: var(--ccer-text); }
+.ccer-lens p:last-child { margin-bottom: 0; }
+.ccer-lens p code { font: 500 .92em var(--mono); padding: 0 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; overflow-wrap: anywhere; }
+.ccer-snip { margin: 0; padding: 7px 10px; overflow-x: auto; font: 13px/1.55 var(--mono); color: var(--code-fg); background: var(--code-bg); border-radius: 6px; }
+.ccer-snip code { font: inherit; color: inherit; background: none; border: 0; padding: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .ccer-topic { padding: 8px 12px 12px; }
+}
+@media print {
+  .ccer-topic { break-inside: avoid; }
+}

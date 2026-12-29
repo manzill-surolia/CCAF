@@ -1,0 +1,1213 @@
+{
+  "about": "Each core topic of the exam, told twice. First a short story in plain English, set in one of the exam's six scenarios (most often the customer support agent), so you see the idea at work in a real system. Then its setup through four lenses: Code is the lines you write, Configuration is where you set it, Extensibility is how hooks, MCP servers, skills and subagents add to it, and Runtime is what happens when it runs. Each snippet is two lines at most; the chips open the task's code and the scenario's live example.",
+  "lenses": {
+    "code": {
+      "label": "Code",
+      "about": "the API and SDK lines that do it"
+    },
+    "config": {
+      "label": "Configuration",
+      "about": "where it is set: CLAUDE.md, settings, system prompt, tool_choice"
+    },
+    "ext": {
+      "label": "Extensibility",
+      "about": "how hooks, MCP servers, skills and subagents extend or enforce it"
+    },
+    "runtime": {
+      "label": "Runtime",
+      "about": "what happens live: turns, context, errors and cost"
+    }
+  },
+  "topics": [
+    {
+      "id": "agentic-loop",
+      "title": "The agentic loop",
+      "tasks": [
+        "1.1"
+      ],
+      "scenario": 1,
+      "plain": "A customer writes in: her lamp, order A-1001, arrived broken. The support agent cannot answer from memory, so it works in small steps. First it asks for get_customer to find out who she is, and the program runs that tool and hands back the result. Next it asks for lookup_order, reads the delivery date, and only then chooses between a refund and a hand-over to a person. The program keeps going round until the model gives its clear signal that it has finished, not when its words merely sound finished.",
+      "code": {
+        "text": "With the Anthropic Python SDK you write the loop yourself. You call `client.messages.create`, and while `response.stop_reason` is `\"tool_use\"` you run every `tool_use` block. The API remembers nothing and the whole `messages` list is sent every time, so before the next call you append the assistant's `content` unchanged, then one user message with a `tool_result` for each `tool_use_id`. When `stop_reason` is `\"end_turn\"` you return the text; the Claude Agent SDK's `query()` runs this same loop for you, yielding `AssistantMessage`, tool results and system events, then a `ResultMessage`.",
+        "snippet": [
+          "if response.stop_reason == \"tool_use\":",
+          "    messages.append({\"role\": \"assistant\", \"content\": response.content})"
+        ],
+        "lang": "python"
+      },
+      "config": {
+        "text": "The stopping rule lives in code; the guard rails are settings. `max_turns` and `max_budget_usd` on `ClaudeAgentOptions` (`--max-turns` and `--max-budget-usd` with `claude -p`) are generous runaway guards, never the normal way to stop. Clear tool `description` text and `tool_choice` left at `\"auto\"` let the model pick the next tool from what it has learnt; pinning a fixed extract-validate-route order takes that judgement away. The system prompt holds the goal and the hard rules, and in an Agent SDK run anything that must survive compaction goes in the project CLAUDE.md, which is re-read from disk after compaction, not summarised.",
+        "snippet": [
+          "options = ClaudeAgentOptions(max_turns=20, max_budget_usd=3.0)"
+        ],
+        "lang": "python"
+      },
+      "ext": {
+        "text": "Hooks run in your process at the seams of the loop, outside the model's context. A `PreToolUse` hook can refuse a call before it runs, and the model gets the refusal as that call's result; a `PostToolUse` hook can audit or trim what came back. A `Stop` hook fires when the model wants to finish, and `decision: \"block\"` with a `reason` sends it back to work: this is how you enforce a deterministic 'really done' check. MCP servers add tools the loop can call, with no change to the loop itself.",
+        "snippet": [
+          "{\"decision\": \"block\", \"reason\": \"Tests still fail: find the cause and fix it.\"}"
+        ],
+        "lang": "json"
+      },
+      "runtime": {
+        "text": "Each pass is one turn: a request, a response with a `stop_reason`, and on `\"tool_use\"` your tools run. The context grows every turn, because history, tool inputs and tool outputs are all resent, so tokens and cost climb; near the limit the Agent SDK compacts old history and emits a `compact_boundary` system message. A failed tool returns a `tool_result` with `is_error: true` so the model can retry or change course, while `max_tokens` (reply cut off), `pause_turn` (a server-tool loop paused: send the content back) and `refusal` (the model declined) each need their own branch. In the Agent SDK, a `ResultMessage` with subtype `error_max_turns` or `error_max_budget_usd` means a guard fired before the work was done.",
+        "snippet": [
+          "{\"type\": \"tool_result\", \"tool_use_id\": \"toolu_01\", \"content\": \"timeout\", \"is_error\": true}"
+        ],
+        "lang": "json"
+      },
+      "sources": [
+        "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls",
+        "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons",
+        "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools",
+        "https://code.claude.com/docs/en/agent-sdk/agent-loop",
+        "https://code.claude.com/docs/en/agent-sdk/python",
+        "https://code.claude.com/docs/en/hooks",
+        "https://code.claude.com/docs/en/cli-reference",
+        "https://code.claude.com/docs/en/memory"
+      ]
+    },
+    {
+      "id": "orchestration",
+      "title": "Coordinator and subagent orchestration",
+      "tasks": [
+        "1.2",
+        "1.6"
+      ],
+      "scenario": 3,
+      "plain": "Someone asks the research system how cities cut heat in summer. The coordinator does not do the research itself: it splits the question into separate areas, so no two helpers repeat each other's work, and sends each area to the right helper. Web-search finds published evidence, document-analysis takes exact numbers from the cities' own documents, synthesis combines the findings into conclusions, and report-writer turns those into a short report. The helpers never talk to each other; everything comes back to the coordinator, which spots gaps, sends web-search back with the open questions and merges the answers. Some jobs follow a fixed list of steps, while others need a plan that changes as new facts arrive.",
+      "code": {
+        "text": "In the Claude Agent SDK the coordinator is the main `query()` session. It delegates through the `Agent` tool (named `Task` before Claude Code 2.1.63) with a `subagent_type` and a prompt, and gets back only each helper's final report; on the plain Messages API you build the same shape yourself, with coordinator tools that each start a separate `messages.create` conversation for one helper. A fixed chain (prompt chaining) is ordinary code: one focused review per file, then a cross-file integration pass, while adaptive decomposition lets the coordinator map the work first and add or reorder subtasks as results arrive. Every result and every structured error returns to the coordinator, which decides whether to retry, re-ask with a narrower query, or carry on with the gap flagged.",
+        "snippet": [
+          "if isinstance(block, ToolUseBlock) and block.name in (\"Agent\", \"Task\"):",
+          "    print(\"delegated to\", block.input.get(\"subagent_type\"))"
+        ],
+        "lang": "python"
+      },
+      "config": {
+        "text": "The coordinator's system prompt holds the goal, the quality bar and when each helper is worth calling, so a routine question can skip the costly ones. The coordinator chooses by each helper's `description` (in an `AgentDefinition` or `.claude/agents/*.md` frontmatter), and each helper's own `tools` list keeps its job narrow. The tree's limits are environment variables in the `env` option: `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` set to `1` keeps a flat hub-and-spoke where helpers start no helpers, `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` caps how many run at once, and `max_budget_usd` counts the helpers' spend too.",
+        "snippet": [
+          "options = ClaudeAgentOptions(env={\"CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH\": \"1\"},",
+          "                             max_budget_usd=5.0)"
+        ],
+        "lang": "python"
+      },
+      "ext": {
+        "text": "`SubagentStart` and `SubagentStop` hooks in `settings.json`, matched on the agent type's name, log each hand-off and check a helper's output before the coordinator accepts it; a `SubagentStop` hook returning `decision: \"block\"` keeps the helper working. A `PreToolUse` hook matched on `Agent` can veto a delegation outright, and MCP servers can give one helper extra tools, scoped to it through its `mcpServers` field. In this hub-and-spoke design the helpers still never talk to each other: everything flows through the coordinator, so the run stays observable and its error handling consistent.",
+        "snippet": [
+          "{\"hooks\": {\"SubagentStop\": [{\"hooks\": [{\"type\": \"command\", \"command\": \"./log.sh\"}]}]}}"
+        ],
+        "lang": "json"
+      },
+      "runtime": {
+        "text": "Several `Agent` calls in one response start together, each helper in a fresh context window with its own turns. Only its final message returns, so the coordinator's context grows by summaries, not whole transcripts; spend adds up across the tree, as `total_cost_usd` includes the subagents and `model_usage` breaks it down by model. If a helper times out, the coordinator should get a structured error (what kind, what was asked, what was tried, any partial result), not an empty answer, so 'search failed' never reads as 'nothing found'. One pass over a very large review spreads attention thin, so per-file passes and then one integration pass catch more than a bigger context window.",
+        "snippet": [
+          "if isinstance(message, ResultMessage):",
+          "    print(message.subtype, message.total_cost_usd, message.num_turns)"
+        ],
+        "lang": "python"
+      },
+      "sources": [
+        "https://code.claude.com/docs/en/agent-sdk/subagents",
+        "https://code.claude.com/docs/en/sub-agents",
+        "https://code.claude.com/docs/en/agent-sdk/agent-loop",
+        "https://code.claude.com/docs/en/agent-sdk/python",
+        "https://code.claude.com/docs/en/hooks"
+      ]
+    },
+    {
+      "id": "subagents",
+      "title": "Spawning subagents and passing context",
+      "tasks": [
+        "1.3"
+      ],
+      "scenario": 3,
+      "plain": "When the coordinator hands a job to the synthesis helper, that helper starts with an empty memory. It knows only its own instructions and the note the coordinator writes for it; it never saw the web searches or the cities' documents. So the coordinator must put the full findings in that note, each claim kept with its source and date, or the final report cannot cite them. Searches on different subtopics do not depend on each other, so the coordinator starts several web-search helpers at once, and they finish together instead of one after another.",
+      "code": {
+        "text": "In the Claude Agent SDK each helper type is an `AgentDefinition` in the `agents` option: a `description` (when to use it), a `prompt` (its system prompt) and its own `tools`. The coordinator starts one with the `Agent` tool, `Task` in the exam and older versions (old `Task(...)` references still work as aliases), so that tool must be available to the coordinator and in its `allowed_tools` to run without a prompt; the helpers' tools go in their own definitions, not the coordinator's list. Messages from inside a helper carry `parent_tool_use_id`, which names the call they belong to. Hand findings over as structured JSON, the claim in one field and its URL, document, page and date in others, so attribution survives the trip.",
+        "snippet": [
+          "reviewer = AgentDefinition(description=\"Security review of changed code.\",",
+          "                           prompt=\"You review code for security.\", tools=[\"Read\", \"Grep\"])"
+        ],
+        "lang": "python"
+      },
+      "config": {
+        "text": "A helper can also be a Markdown file in `.claude/agents/` (this project) or `~/.claude/agents/` (all your projects). Its YAML frontmatter needs `name` and `description`, may add `tools`, `model`, `maxTurns` and others, and the body becomes its system prompt; for one session, `claude --agents` takes the same definitions as JSON, with `prompt` in place of the body. Only the `fork` type copies the parent's history, so `disallowed_tools=[\"Agent(fork)\"]` keeps every helper on its written brief. Write that brief as goals and quality criteria, not a numbered procedure, so the helper can adapt.",
+        "snippet": [
+          "name: security-reviewer",
+          "description: Reviews changed code for security issues. Use after edits to auth code."
+        ],
+        "lang": "yaml"
+      },
+      "ext": {
+        "text": "A subagent file can carry its own `hooks` (a `Stop` hook there becomes `SubagentStop` at runtime), its own `mcpServers` and preloaded `skills`; plugins can ship helpers in an `agents/` folder, but those ignore `hooks` and `mcpServers`. A `SubagentStart` hook can return `additionalContext`, added to the helper's context before its first prompt. To try two directions from one shared analysis, fork the session, not a helper: `fork_session=True` with `resume` in the SDK, or `--fork-session` with `--resume` on the CLI, gives a new session that keeps the baseline and then goes its own way.",
+        "snippet": [
+          "options = ClaudeAgentOptions(resume=session_id, fork_session=True)"
+        ],
+        "lang": "python"
+      },
+      "runtime": {
+        "text": "A non-fork helper gets its own system prompt, the prompt the coordinator wrote, CLAUDE.md and its tools, but never the parent's history or system prompt: whatever the hand-over leaves out does not exist for it. Several `Agent` calls in one response start together, so you wait for the slowest helper, not the sum; starting one per turn and waiting for each adds the times up. By default helpers run in the background: the call returns `status: \"async_launched\"` and the report comes in a later turn, unless the coordinator needs it now and waits. Only the final message returns: a helper that hits its `maxTurns` returns output marked partial, and an API error that ends it early is never delivered as its result.",
+        "snippet": [
+          "{\"subagent_type\": \"synthesis\", \"description\": \"Write cited report\",",
+          "  \"prompt\": \"Use these findings; keep each source_url and date with its claim.\"}"
+        ],
+        "lang": "json"
+      },
+      "sources": [
+        "https://code.claude.com/docs/en/agent-sdk/subagents",
+        "https://code.claude.com/docs/en/sub-agents",
+        "https://code.claude.com/docs/en/agent-sdk/sessions",
+        "https://code.claude.com/docs/en/cli-reference",
+        "https://code.claude.com/docs/en/hooks"
+      ]
+    },
+    {
+      "id": "enforcement",
+      "title": "Workflow enforcement and handoffs",
+      "tasks": [
+        "1.4"
+      ],
+      "scenario": 1,
+      "plain": "A customer asks for her money back on order A-1001. Before any refund, the support agent must check who she is with get_customer, every single time. Told this in its instructions, the model usually does it, but now and then it reaches for process_refund first. So the program itself keeps the refund locked until the check has really passed. And when a case goes to a person through escalate_to_human, the agent fills in a full handover note, because that person never saw the chat and cannot scroll back through it.",
+      "code": {
+        "text": "In a Messages API loop, every `tool_use` block passes one gate function before your code runs the tool. If the model asks for `process_refund` before a `get_customer` result has come back with `verified_status` true, the gate skips the tool and returns a `tool_result` with `\"is_error\": true` and a reason naming the next step. The handover is a tool of its own, whose `input_schema` makes the customer ID, root cause, refund amount and recommended action required. For an email with several problems, the code splits it into items, checks each against one shared customer record, and merges the findings before it acts.",
+        "snippet": [
+          "if name == \"process_refund\" and not state.verified_status:",
+          "    return {\"type\": \"tool_result\", \"tool_use_id\": tid, \"is_error\": True, \"content\": why}"
+        ],
+        "lang": "python"
+      },
+      "config": {
+        "text": "The system prompt still explains the order and why it matters, but the model only usually follows guidance. The guarantee is code: the gate in your own loop, or a hook in `.claude/settings.json` or `ClaudeAgentOptions(hooks=...)`. A `tool_choice` of `{\"type\": \"tool\", \"name\": \"get_customer\"}` only makes sure the call happens, not that it verified anyone, so the gate must still read the result; the handover fields sit under `required` in the escalation tool's `input_schema`.",
+        "snippet": [
+          "\"required\": [\"customer_id\", \"root_cause\", \"refund_amount\", \"recommended_action\"]"
+        ],
+        "lang": "json"
+      },
+      "ext": {
+        "text": "In the Agent SDK the gate is a `PreToolUse` hook matched on the refund tool's full MCP name, `mcp__<server>__<tool>`. It returns `permissionDecision: \"deny\"` with a reason until a `PostToolUse` hook on the identity tool has recorded a verified ID. Subagents can work on separate concerns in parallel, but each needs the shared customer record: isolated subagents judge linked issues apart and miss contradictions, such as a $50 refund against a $75 charge. The escalation itself can be an MCP tool that files the structured note in the human team's queue.",
+        "snippet": [
+          "HookMatcher(matcher=\"mcp__desk__process_refund\", hooks=[require_verified_id])"
+        ],
+        "lang": "python"
+      },
+      "runtime": {
+        "text": "In a live run the model sometimes asks for the refund too early. Its reply ends with `stop_reason` `tool_use`, the gate returns the error result, and the loop carries on. On the next turn the model reads the reason, calls `get_customer`, then tries the refund again, so a blocked call costs one extra turn and a few hundred tokens. With prompt wording alone, a few per cent of refund requests in this scenario still skipped verification.",
+        "snippet": [
+          "process_refund -> is_error \"verify first\" -> get_customer -> verified -> process_refund"
+        ],
+        "lang": "text"
+      },
+      "sources": [
+        "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls",
+        "https://code.claude.com/docs/en/agent-sdk/hooks",
+        "https://code.claude.com/docs/en/hooks"
+      ]
+    },
+    {
+      "id": "hooks",
+      "title": "Hooks",
+      "tasks": [
+        "1.5"
+      ],
+      "scenario": 1,
+      "plain": "A customer writes in about an office chair that cost $780 and asks for all of it back. The support agent wants to call process_refund, but the shop's rule says no refund over $500 without a person. A hook is a small piece of the developer's own code that runs by itself at a fixed moment, here just before the agent's order tools run. It sees the amount, stops the call and tells the agent why, so the agent hands the case over with escalate_to_human instead. Because the rule lives in code and not in the prompt, the agent can never forget it or argue its way past it.",
+      "code": {
+        "text": "In the Python Agent SDK, you pass `hooks={\"PreToolUse\": [HookMatcher(matcher=..., hooks=[cb])]}` to `ClaudeAgentOptions`, and each callback is `async def cb(input_data, tool_use_id, context)`. A `PreToolUse` callback reads `input_data[\"tool_input\"]` and blocks the call by returning `hookSpecificOutput` with `permissionDecision: \"deny\"` and a `permissionDecisionReason` that the model reads. A `PostToolUse` callback reads `tool_response`: it can return `updatedToolOutput` to replace what the model sees, or `additionalContext` to add a note beside it. Returning `{}` decides nothing, so the normal permission flow applies.",
+        "snippet": [
+          "out = {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\"}",
+          "return {\"hookSpecificOutput\": out | {\"permissionDecisionReason\": \"Over $500: escalate\"}}"
+        ],
+        "lang": "python"
+      },
+      "config": {
+        "text": "Claude Code reads hooks from settings files: `.claude/settings.json` (shared in git), `.claude/settings.local.json` (yours alone), `~/.claude/settings.json` (all your projects) or managed policy (the whole organisation). Each entry is an event, a matcher, then a list of handlers, usually `\"type\": \"command\"`, and a command hook gets the event as JSON on stdin. Exit code 2 blocks a `PreToolUse` call and sends stderr to the model; printed JSON with a `permissionDecision` gives finer control. In the SDK, `setting_sources` decides which settings files load, and so which hooks run.",
+        "snippet": [
+          "\"PreToolUse\": [{\"matcher\": \"mcp__desk__process_refund\",",
+          "\"hooks\": [{\"type\": \"command\", \"command\": \"${CLAUDE_PROJECT_DIR}/.claude/hooks/cap.py\"}]}]"
+        ],
+        "lang": "json"
+      },
+      "ext": {
+        "text": "Hooks can also ship in a plugin's `hooks/hooks.json`, or sit in a skill's or subagent's frontmatter, where they work only while it is active. An MCP tool's matcher needs the full name, `mcp__<server>__<tool>`, or a pattern like `mcp__desk__.*`; a bare tool name never matches, and nothing warns you. Other events cover other moments: `UserPromptSubmit`, `Stop`, `SubagentStop`, `PreCompact` and `SessionStart`. A rule with no exceptions, like the $500 refund cap, goes in a hook; a judgement call, like whether a refund reason is good enough, stays in the prompt.",
+        "snippet": [
+          "{\"matcher\": \"mcp__desk__.*\", \"hooks\": [{\"type\": \"command\", \"command\": \"./audit.sh\"}]}"
+        ],
+        "lang": "json"
+      },
+      "runtime": {
+        "text": "Every matching `PreToolUse` hook runs in parallel before the tool, and the strictest answer wins: deny, then defer, ask, allow. On a deny the tool never runs, and the reason comes back as that call's result, so the model usually escalates. `PostToolUse` fires only after a successful call, too late to stop a payout, but its rewritten output is all the model reads. In the SDK, a crashing callback lets the action through unless the matcher sets `on_failure=\"block\"`; a `PreToolUse` callback past its timeout (600 seconds by default) blocks the call, but a timed-out command hook in settings does not.",
+        "snippet": [
+          "HookMatcher(matcher=\"mcp__desk__process_refund\", hooks=[cap_check], on_failure=\"block\")"
+        ],
+        "lang": "python"
+      },
+      "sources": [
+        "https://code.claude.com/docs/en/agent-sdk/hooks",
+        "https://code.claude.com/docs/en/hooks"
+      ]
+    },
+    {
+      "id": "sessions",
+      "title": "Sessions: resume and fork",
+      "tasks": [
+        "1.7"
+      ],
+      "scenario": 4,
+      "plain": "An engineer asks the agent to plan tests for Depot, a parcel shipping program written in 2011. In the first sitting the agent reads the pricing, invoice and tax modules and builds a plan, and that whole conversation, with everything it read, is saved as a session. Before the second sitting a colleague fixes return_fee, so the program resumes the same session and names the changed file, and the agent reads that one again instead of trusting its old copy. Had most of the files changed, a new session started from the saved notes would have been safer. To weigh two ideas, writing tests for today's behaviour first or fixing the tax rate first, the engineer forks the conversation twice: both copies start from the same knowledge, and neither sees the other.",
+      "code": {
+        "text": "Every Agent SDK result message carries a `session_id`. Pass it as `resume=` in `ClaudeAgentOptions` to carry on that conversation, or set `continue_conversation=True` to pick up the latest session in the current directory. `fork_session=True` beside `resume` makes a branch with a new session ID and leaves the original untouched, so you can fork one baseline once per approach. To start fresh, run a new `query()` whose prompt holds a structured summary and the current contents of the changed files.",
+        "snippet": [
+          "base_id = message.session_id",
+          "options = ClaudeAgentOptions(resume=base_id, fork_session=True)"
+        ],
+        "lang": "python"
+      },
+      "config": {
+        "text": "In the CLI you name a session with `-n` (`--name`) at the start or `/rename` later, and come back with `claude --resume <name>`. `--fork-session` added to `--resume` or `--continue` makes a branch with a new ID; `/branch` does the same from inside a session. Launch flags such as `--mcp-config`, `--allowedTools` and `--settings` are not restored, so pass them again. Transcripts are kept in `~/.claude/projects/<project>/<session-id>.jsonl` for 30 days, unless `cleanupPeriodDays` in settings says otherwise.",
+        "snippet": [
+          "claude -n auth-investigation",
+          "claude --resume auth-investigation --fork-session"
+        ],
+        "lang": "bash"
+      },
+      "ext": {
+        "text": "A fork is not a subagent. A subagent starts with a fresh context and does not inherit the conversation, so to take one shared analysis two ways, you fork it rather than brief two subagents from scratch. Hooks get `session_id` and `transcript_path`, so a `SessionEnd` hook can archive the transcript and a `PreCompact` hook can save it before it is summarised. The SDK's `list_sessions()`, `get_session_messages()` and `rename_session()` let you build a session picker, and a session store adapter (`session_store` in Python) copies transcripts to shared storage so another machine can resume them.",
+        "snippet": [
+          "\"SessionEnd\": [{\"hooks\": [{\"type\": \"command\", \"command\": \"./archive-transcript.sh\"}]}]"
+        ],
+        "lang": "json"
+      },
+      "runtime": {
+        "text": "Resuming puts the whole history (messages, tool calls and their results) back in the context window, so the next turn pays for those input tokens again, at the cheaper cached rate only if the break was short. The model trusts old tool results: after a refactor it quotes code that is gone unless you name the changed files to read again, and `/compact` shortens the history without making stale facts true. Forks share the filesystem, so an edit in one fork is real in the other. If two processes resume one session at once, both write to one transcript, and messages from one of them can go missing.",
+        "snippet": [
+          "Since we last spoke I changed src/auth/token.py and src/auth/session.py; re-read them."
+        ],
+        "lang": "text"
+      },
+      "sources": [
+        "https://code.claude.com/docs/en/agent-sdk/sessions",
+        "https://code.claude.com/docs/en/sessions",
+        "https://code.claude.com/docs/en/cli-reference",
+        "https://code.claude.com/docs/en/hooks"
+      ]
+    },
+    {
+      "id": "tool-design",
+      "title": "Tool design and descriptions",
+      "tasks": [
+        "2.1"
+      ],
+      "scenario": 3,
+      "plain": "The research system has two tools that fetch sources: search_web, which looks for pages on the web, and read_document, which opens the cities' own PDF files. The model never sees the code behind a tool. It reads only the name and a short description, and it chooses from those words alone. If both descriptions just said \"finds information\", an agent that can see both tools might search the web for a figure that sits in a city budget PDF, and nothing would flag the mistake. So each description says what the tool does, what it needs and what it gives back, and search_web's ends by sending city PDF files to read_document.",
+      "code": {
+        "text": "In the Messages API each tool in `tools` has a `name`, a `description` and an `input_schema`. The model chooses from that text alone, so write the description as a contract: the purpose, each input with a sample value, what comes back (there is no output field, so say it in words), when to use the tool, and which sibling to use instead. Split a vague catch-all such as `analyze_document` into purpose-built tools like `verify_claim_against_source`, `extract_data_points` and `summarize_content`, each with its own schema. The Claude Agent SDK's `@tool` decorator takes the same three parts (name, description, input schema) above its handler.",
+        "snippet": [
+          "@tool(\"verify_claim_against_source\", \"Checks one claim against one cited source; \"",
+          "      \"not for overviews (use summarize_content).\", {\"claim\": str, \"source_id\": str})"
+        ],
+        "lang": "python"
+      },
+      "config": {
+        "text": "Descriptions live where the tool is defined: an API request's `tools` array, an MCP server's tool list (`name`, `description`, `inputSchema`), or the SDK's `@tool` call. The system prompt and CLAUDE.md steer routing too: a line telling the agent to \"analyze\" first pulls requests towards any tool with analyze in its name. So once the descriptions are fixed, reword the prompt's verbs that echo tool names. A subagent's or skill's `description` frontmatter is routing text as well, and the same rules apply.",
+        "snippet": [
+          "Before: Always analyze the document first, so that nothing is missed.",
+          "After:  Read every result to its end, so that nothing is missed."
+        ],
+        "lang": "text"
+      },
+      "ext": {
+        "text": "An MCP server sends its tool descriptions to every client that connects, so one fix in the server mends routing in Claude Code, the Agent SDK and anything else. The MCP `title` is only a display name: the model routes on `description`, and annotations such as `readOnlyHint` are hints, not enforcement. Claude Code's tool search defers MCP tool definitions by default and finds them by name and description, so clear, namespaced names matter even more. If a misroute slips through, a `PreToolUse` hook can deny the call and name the right tool in `permissionDecisionReason`.",
+        "snippet": [
+          "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\",",
+          "  \"permissionDecisionReason\": \"Web addresses go to retrieve_external_url\"}}"
+        ],
+        "lang": "json"
+      },
+      "runtime": {
+        "text": "Each request turns the tool definitions into a special system prompt, so every description costs input tokens on every turn (prompt caching softens this while they stay unchanged). The model replies with a `tool_use` block and `stop_reason` `\"tool_use\"`. A misroute is a valid call to the wrong tool, so nothing errors; only logging which tool answered which kind of question shows it. Fix the descriptions first: `input_examples` help with complex inputs but not with routing, and each example adds about 100 to 200 input tokens to every request.",
+        "snippet": [
+          "picked = [b.name for b in response.content if b.type == \"tool_use\"]",
+          "print(response.stop_reason, picked)"
+        ],
+        "lang": "python"
+      },
+      "sources": [
+        "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools",
+        "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls",
+        "https://modelcontextprotocol.io/specification/2025-11-25/server/tools",
+        "https://code.claude.com/docs/en/agent-sdk/custom-tools",
+        "https://code.claude.com/docs/en/mcp",
+        "https://code.claude.com/docs/en/hooks"
+      ]
+    },
+    {
+      "id": "structured-errors",
+      "title": "Structured error responses in JSON",
+      "tasks": [
+        "2.2",
+        "5.3"
+      ],
+      "scenario": 1,
+      "plain": "A customer asks for money back on a desk lamp, so the support agent calls lookup_order and then process_refund. Each call can fail for a different reason: the order system is too slow to answer, the order number is mistyped, the refund breaks the 30-day rule, or the order belongs to someone else. If the tool only said \"it failed\", the agent could not tell these apart, so it might keep retrying a rule it can never pass, or give up on a short outage. A structured error sends back a few fixed facts in JSON, a simple text format that programs can read: the kind of failure, whether the same call could work if sent again, and a plain message. With those facts the agent sends the call once more, asks the customer for the right number, explains the rule kindly, or stops and keeps the other person's order private.",
+      "code": {
+        "text": "In the Messages API a failed call gets a `tool_result` block with `is_error: true`. Over MCP the flag is `isError` on the result, and an Agent SDK Python `@tool` handler returns `\"is_error\": True` beside its `content`. The flag only says \"this failed\", so the content carries the detail: an `errorCategory` (transient, validation, business or permission), an `isRetryable` boolean and a readable message, plus, across agents, the attempted query, `partial_results` and suggested alternatives. A search that ran and matched nothing is not an error: return success with an empty list.",
+        "snippet": [
+          "err = {\"errorCategory\": \"transient\", \"isRetryable\": True, \"partial_results\": []}",
+          "return {\"content\": [{\"type\": \"text\", \"text\": json.dumps(err)}], \"is_error\": True}"
+        ],
+        "lang": "python"
+      },
+      "config": {
+        "text": "These field names are an agreement between your tools and your agent, not an API feature, so write them where both sides read them. Each tool's description says what it returns on failure, and the coordinator's system prompt (or a subagent's prompt in `.claude/agents/`) says what to do per category: retry transient errors with backoff, fix the input after a validation error, explain a business rule kindly, escalate a permission error. In Claude Code, the `MAX_MCP_OUTPUT_TOKENS` environment variable caps MCP output (default 25,000 tokens), and error text over about 11,000 characters keeps only its first and last 5,000, so keep error bodies short.",
+        "snippet": [
+          "If isRetryable is true, retry up to 2 times with backoff. If it is false, never retry:",
+          "explain user_message for business errors and escalate permission errors."
+        ],
+        "lang": "markdown"
+      },
+      "ext": {
+        "text": "Hooks can add or reshape error detail without touching the tool. A `PostToolUseFailure` hook receives the `error` string (and `is_interrupt`) and can return `additionalContext`, which sits beside the error; it does not fire for calls rejected before they run, such as bad input or a permission denial. A `PostToolUse` hook can replace what the model sees with `updatedToolOutput`, for example wrapping a third-party server's bare \"Operation failed\" in your structured shape, though the tool has already run. In a multi-agent setup each subagent retries its own transient failures and passes up to the coordinator only what it could not fix, with what it tried and found.",
+        "snippet": [
+          "{\"hookSpecificOutput\": {\"hookEventName\": \"PostToolUseFailure\",",
+          "  \"additionalContext\": \"transient: the same call may work in 30 seconds\"}}"
+        ],
+        "lang": "json"
+      },
+      "runtime": {
+        "text": "The model treats a result with the error flag as a failure, not as data, and on its next turn it may retry, change the input, explain or stop. Each retry is another round trip that resends the whole conversation and costs tokens, so cap retries and repeat only calls marked retryable. In the Agent SDK an uncaught exception in a handler becomes an error result with the raw message, and the loop goes on. Avoid two opposite mistakes: hiding a timeout as an empty success, so the report claims nothing exists, and aborting the whole run over one failed source instead of reporting the gap.",
+        "snippet": [
+          "if result[\"isError\"] and json.loads(result[\"content\"][0][\"text\"])[\"isRetryable\"]:",
+          "    time.sleep(2 ** attempt)"
+        ],
+        "lang": "python"
+      },
+      "sources": [
+        "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls",
+        "https://modelcontextprotocol.io/specification/2025-11-25/server/tools",
+        "https://code.claude.com/docs/en/agent-sdk/custom-tools",
+        "https://code.claude.com/docs/en/hooks",
+        "https://code.claude.com/docs/en/mcp"
+      ]
+    },
+    {
+      "id": "tool-choice",
+      "title": "Tool distribution and tool_choice",
+      "tasks": [
+        "2.3"
+      ],
+      "scenario": 6,
+      "plain": "The extraction system reads supplier invoices and purchase receipts and turns each one into a record for the accounts payable ledger. It makes that record by calling a tool, such as record_invoice or record_receipt, whose fields match what the ledger needs. A model that holds only the few tools its job needs is far more likely to pick the right one, while a long list of unrelated tools leads it to the wrong ones, so each part of a system should get only the tools for its own job. A separate setting, the tool choice, says how firm the request is: the model may call a tool or answer in plain text, it must call one of the tools, or it must call one named tool. That matters here, because a polite sentence with no record in it is of no use to the ledger.",
+      "code": {
+        "text": "In the Messages API, `tool_choice` takes `{\"type\": \"auto\"}` (the default when tools are given: call a tool or reply in text), `{\"type\": \"any\"}` (a tool must be called, and the model picks which), `{\"type\": \"tool\", \"name\": ...}` (that one must be called) or `{\"type\": \"none\"}`. To run `extract_metadata` first, name it on the first request and use `auto` after; `any` forces a call but not which one, and with `strict: true` on the tools it also gives schema-valid input. Opus 5.5 and 5.6, Sonnet 5.5 and 5.6, and the Fable and Mythos 5.1 and 5.2 models return a 400 for `any` and `tool`, as does manual extended thinking (`thinking` type `enabled`) on any model; there, keep `auto`, ask for the tool in the user message and check the reply for a `tool_use` block.",
+        "snippet": [
+          "r = client.messages.create(model=\"claude-haiku-5-5\", max_tokens=1024, tools=tools,",
+          "    tool_choice={\"type\": \"tool\", \"name\": \"extract_metadata\"}, messages=msgs)"
+        ],
+        "lang": "python"
+      },
+      "config": {
+        "text": "Tools are set per subagent. In Claude Code it is the `tools` allowlist (and `disallowedTools`) in the frontmatter of `.claude/agents/<name>.md`; without `tools`, the subagent inherits every tool available to subagents. In the Agent SDK it is `AgentDefinition(tools=[...])`. `allowed_tools` only pre-approves and hides nothing, while a bare tool name in `disallowed_tools` or a settings `deny` rule removes the tool from the model's context; a prompt line such as \"don't search the web\" restricts nothing, because the agent can still call any tool it holds.",
+        "snippet": [
+          "name: synthesizer",
+          "tools: Read, mcp__research__verify_fact"
+        ],
+        "lang": "yaml"
+      },
+      "ext": {
+        "text": "Narrow tools built on MCP servers are what make small toolsets work: swap an open `fetch_url` for a `load_document` that checks the address is a document, and give the synthesis agent a light `verify_fact` while real research goes back through the coordinator. A subagent's `tools` field accepts a whole server as `mcp__research__*`, and Claude Code's tool search defers MCP tool definitions by default, so their schemas stay out of the context. For a hard guarantee, not a hint, a `PreToolUse` hook (in settings or a subagent's `hooks` frontmatter) can deny any tool outside a role.",
+        "snippet": [
+          "\"PreToolUse\": [{\"matcher\": \"WebSearch|WebFetch\",",
+          "  \"hooks\": [{\"type\": \"command\", \"command\": \".claude/hooks/deny-web.sh\"}]}]"
+        ],
+        "lang": "json"
+      },
+      "runtime": {
+        "text": "On `auto` the model may just say \"I'll extract that for you\" and stop with `stop_reason` `\"end_turn\"`, calling nothing. A forced reply opens with the `tool_use` block, with no explanation and no thinking, and ends with `stop_reason` `\"tool_use\"`. Changing `tool_choice` between requests invalidates the cached messages, though tool definitions and the system prompt stay cached. Each tool definition costs context on every turn, so a trimmed toolset saves tokens as well as wrong picks.",
+        "snippet": [
+          "called = [b.name for b in r.content if b.type == \"tool_use\"]",
+          "next_choice = {\"type\": \"auto\"} if \"extract_metadata\" in called else first_choice"
+        ],
+        "lang": "python"
+      },
+      "sources": [
+        "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools",
+        "https://code.claude.com/docs/en/sub-agents",
+        "https://code.claude.com/docs/en/agent-sdk/python",
+        "https://code.claude.com/docs/en/agent-sdk/permissions",
+        "https://code.claude.com/docs/en/permissions",
+        "https://code.claude.com/docs/en/mcp",
+        "https://code.claude.com/docs/en/hooks"
+      ]
+    },
+    {
+      "id": "mcp",
+      "title": "MCP servers",
+      "tasks": [
+        "2.4"
+      ],
+      "scenario": 4,
+      "plain": "The productivity agent helps engineers find their way around Depot, an old shipping program written in 2011. On its own it only has its built-in tools for files and commands, so MCP servers give it new abilities: Depot's code-index server offers find_callers, which lists every place that calls a given function, and a GitHub server lets it read the team's issues. MCP, the Model Context Protocol, is a shared standard, so a server built to it works with any agent that speaks it. The team lists its shared servers in one project file kept in git, while each developer's GitHub token stays on their own machine and is filled in at start-up. The code-index server also offers a ready list of Depot's modules, so the agent can see what exists before it starts searching file by file.",
+      "code": {
+        "text": "In the Claude Agent SDK, `ClaudeAgentOptions.mcp_servers` takes a dict of server configs or a path to a config file such as `.mcp.json`. Each tool reaches the model as `mcp__<server>__<tool>`, and listing that full name in `allowed_tools` auto-approves it but restricts nothing. For a team-specific workflow, build an in-process server with the `@tool` decorator and `create_sdk_mcp_server()`; for a standard system such as GitHub or Jira, use the maintained community server instead of writing your own.",
+        "snippet": [
+          "options = ClaudeAgentOptions(mcp_servers=\".mcp.json\",",
+          "                             allowed_tools=[\"mcp__claims__query_document_index\"])"
+        ],
+        "lang": "python"
+      },
+      "config": {
+        "text": "Team servers go under `mcpServers` in `.mcp.json` at the repository root (project scope, committed). Personal or trial servers live in `~/.claude.json`, at user scope (all your projects) or local scope (the default, one project), and never reach teammates; `claude mcp add --scope project|user|local` writes the right one. Secrets appear as `${GITHUB_PAT}`, filled in from each developer's environment, with a committed `.env.example` naming the variables; `${VAR:-default}` works, but an empty default silences the missing-variable warning that tells a newcomer what to set. A server in `.mcp.json` still loads even if CLAUDE.md forbids it: scope is the control.",
+        "snippet": [
+          "\"github\": {\"type\": \"http\", \"url\": \"https://api.githubcopilot.com/mcp/\",",
+          "           \"headers\": {\"Authorization\": \"Bearer ${GITHUB_PAT}\"}}"
+        ],
+        "lang": "json"
+      },
+      "ext": {
+        "text": "Hooks see MCP tools like any other tool. A `PreToolUse` matcher such as `mcp__github__.*` (the dot and star make it a regex) can log, check or block every call to that server; exit code 2 stops the call, and the model sees the hook's stderr as the reason. A subagent's frontmatter adds servers with `mcpServers` or narrows them with `tools` and `disallowedTools`, so only the agent that needs a server has it. Servers can also offer resources: a user pulls one in with an `@server:protocol://path` mention (say `@github:issue://123`), the model lists them with `ListMcpResourcesTool`, and a catalogue of policies or schemas spares many exploratory lookup calls.",
+        "snippet": [
+          "\"PreToolUse\": [{\"matcher\": \"mcp__github__.*\",",
+          "                \"hooks\": [{\"type\": \"command\", \"command\": \".claude/hooks/log_mcp.sh\"}]}]"
+        ],
+        "lang": "json"
+      },
+      "runtime": {
+        "text": "At start-up Claude Code connects every configured server, gathers their tools and resources, and makes them all callable side by side; `/mcp` shows their status, and interactive sessions ask before first using a project-scoped server from `.mcp.json`. With tool search on (the default on current models), definitions are deferred and found by matching the start of each description, so a plain account of what the tool does and returns is what makes the model pick, say, find_callers over built-in Grep. `MCP_TIMEOUT` gives a slow server longer to start; the transcript warns when a tool result passes 10,000 tokens, and results are capped at 25,000 tokens unless `MAX_MCP_OUTPUT_TOKENS` says otherwise. A failing tool should return `isError: true` with a clear message: the model gets it as the tool's error and can retry or change course, and the loop does not crash.",
+        "snippet": [
+          "MCP_TIMEOUT=60000 MAX_MCP_OUTPUT_TOKENS=50000 claude"
+        ],
+        "lang": "bash"
+      },
+      "sources": [
+        "https://code.claude.com/docs/en/mcp",
+        "https://code.claude.com/docs/en/agent-sdk/python",
+        "https://code.claude.com/docs/en/hooks",
+        "https://code.claude.com/docs/en/sub-agents",
+        "https://code.claude.com/docs/en/tools-reference"
+      ]
+    },
+    {
+      "id": "built-in-tools",
+      "title": "Built-in tools",
+      "tasks": [
+        "2.5"
+      ],
+      "scenario": 4,
+      "plain": "An engineer asks the agent to fix a bug in Depot, a shipping program it has never seen before. The agent has its own built-in tools: Glob finds files by name, Grep searches inside files for a word, Read opens a file, Edit changes a small piece of one, Write saves a whole file, and Bash runs commands such as the tests. A careful agent does not open every file: it searches for the function with Grep, reads the one file that holds it and follows the trail from there, because every file it reads costs time and room in its working memory. To change code, Edit needs a piece of text that appears only once in the file, and if it appears twice, Edit refuses and the agent adds a few nearby lines until the match is unique. When no such unique piece exists, the agent reads the whole file and writes it back.",
+      "code": {
+        "text": "In the Agent SDK, `ClaudeAgentOptions.tools` decides which built-in tools exist (`Read`, `Write`, `Edit`, `Bash`, `Grep`, `Glob` and more), while `allowed_tools` only lets some of them run without a prompt. Their inputs are plain JSON: `Grep` takes a ripgrep `pattern` and optional `glob`, `type` and `output_mode`; `Glob` takes a path pattern like `**/*.test.tsx`; `Edit` takes `file_path`, `old_string`, `new_string` and an optional `replace_all`. To find real calls, Grep a regex like `calculateFees\\s*\\(`; never Glob on file names, since callers can live in any file.",
+        "snippet": [
+          "options = ClaudeAgentOptions(tools=[\"Read\", \"Edit\", \"Write\", \"Bash\", \"Grep\", \"Glob\"],",
+          "                             allowed_tools=[\"Read\", \"Grep\", \"Glob\"])"
+        ],
+        "lang": "python"
+      },
+      "config": {
+        "text": "Permission rules in `.claude/settings.json` use the exact tool names. `Bash(npm run test *)` matches that command family; `Edit(/src/**)` covers Edit and Write under `src` (one leading slash anchors at the settings source, here the project); a `Read(./.env)` deny also refuses Edit and Write on that file and applies, best effort, to Grep and Glob. A subagent whose `tools:` frontmatter is `Read, Grep, Glob` is a read-only explorer, and the CLI flags `--tools` and `--allowedTools` do the same for one run. On macOS, Linux and WSL, Claude Code leaves out Glob and Grep by default and searches with `find` and `grep` through Bash; naming them in `--tools`, `--allowedTools` or the SDK options brings them back, but a settings allow rule does not.",
+        "snippet": [
+          "\"permissions\": {\"allow\": [\"Bash(npm run test *)\", \"Edit(/src/**)\"],",
+          "                \"deny\": [\"Read(./.env)\", \"Bash(git push *)\"]}"
+        ],
+        "lang": "json"
+      },
+      "ext": {
+        "text": "Hooks attach to tool names. A `PostToolUse` hook matching `Edit|Write` can format or test the file just changed, reading its path from `tool_input.file_path` on stdin, and a `PreToolUse` hook can block a risky `Bash` command with exit code 2. Shell searches arrive as `Bash` calls, so a hook or rule guarding searches must cover Bash as well as Grep and Glob. Custom abilities come from MCP servers, and reusable workflows from skills, which run through the existing `Skill` tool rather than adding new built-ins.",
+        "snippet": [
+          "\"PostToolUse\": [{\"matcher\": \"Edit|Write\", \"hooks\": [{\"type\": \"command\",",
+          "  \"command\": \"jq -r .tool_input.file_path | xargs npx prettier --write\"}]}]"
+        ],
+        "lang": "json"
+      },
+      "runtime": {
+        "text": "Each call is one `tool_use` block, and its result comes back as a `tool_result` on the next turn, so reading 45 files up front can burn tens of thousands of tokens on files that never mention the function. Go step by step: Grep for the entry point (the default `files_with_matches` mode returns paths only), Read that file, then Grep and Read each function it calls, and Grep each name a wrapper module re-exports. `Edit` fails if `old_string` is not found or not unique: the model widens it with nearby lines, uses `replace_all: true` only when every copy should change, and falls back to Read then Write when no unique anchor exists. Claude Opus 4.6, Haiku 4.5 and older models must Read a file in the conversation before editing it, and a Bash command times out after two minutes unless a longer `timeout` is passed.",
+        "snippet": [
+          "{\"file_path\": \"src/fees.ts\", \"old_string\": \"export function calculateFees(order) {\",",
+          " \"new_string\": \"export function calculateFees(order, region) {\"}"
+        ],
+        "lang": "json"
+      },
+      "sources": [
+        "https://code.claude.com/docs/en/tools-reference",
+        "https://code.claude.com/docs/en/permissions",
+        "https://code.claude.com/docs/en/agent-sdk/python",
+        "https://code.claude.com/docs/en/hooks",
+        "https://code.claude.com/docs/en/sub-agents"
+      ]
+    },
+    {
+      "id": "claude-md",
+      "title": "CLAUDE.md hierarchy",
+      "tasks": [
+        "3.1"
+      ],
+      "scenario": 2,
+      "plain": "Parcelo's team uses Claude Code every day, yet each session starts knowing nothing about their parcel tracking shop. CLAUDE.md files fill that gap: they are written notes that Claude Code reads, and they come in layers. The project's own file is kept in git, so every teammate gets the same standards, the old legacy folder has its own file for the code inside it, and Priya keeps private notes, such as the address of her own test sandbox, in a file that never leaves her laptop. A team rule kept only in Priya's notes would never reach her new teammate Tom, so shared rules go in the project file, and topic rules for tests or the API sit in small files that load only when matching files are touched. These notes guide the model but cannot force it, so anything that must never happen needs a setting or a hook that Claude Code itself enforces.",
+      "code": {
+        "text": "The raw Messages API has no CLAUDE.md: such guidance goes in the `system` parameter, written by you. The Claude Agent SDK loads it through setting sources: `\"project\"` reads `CLAUDE.md` or `.claude/CLAUDE.md` in the working folder, `\"user\"` reads `~/.claude/CLAUDE.md`, an unset `setting_sources` loads user, project and local, and an empty list `[]` loads none. The SDK injects the file into the conversation, not the system prompt, so any prompt works; add the `claude_code` preset only if you also want Claude Code's own tool and safety instructions.",
+        "snippet": [
+          "options = ClaudeAgentOptions(setting_sources=[\"project\"],",
+          "    system_prompt={\"type\": \"preset\", \"preset\": \"claude_code\"})"
+        ],
+        "lang": "python"
+      },
+      "config": {
+        "text": "`~/.claude/CLAUDE.md` is yours in every project (outside git, so teammates never get it); `./CLAUDE.md` or `./.claude/CLAUDE.md` is the committed project file; a subfolder's own CLAUDE.md covers that folder; an organisation-wide managed file sits above them all; and `CLAUDE.local.md` holds your gitignored project notes. A line such as `@docs/testing.md` imports that file, resolved relative to the importer and up to four hops deep, so each package pulls in only the standards it needs. Topic files in `.claude/rules/` replace one huge file, a `paths` list in a rule's frontmatter loads it only for matching files (tests spread over many folders, say), and `claudeMdExcludes` in settings skips other teams' files in a monorepo.",
+        "snippet": [
+          "paths:",
+          "  - \"**/*.test.tsx\""
+        ],
+        "lang": "yaml"
+      },
+      "ext": {
+        "text": "Because CLAUDE.md only advises, a ban belongs in a `permissions.deny` rule in settings and a must-run step in a hook, such as a `PreToolUse` hook that blocks with exit code 2. The `InstructionsLoaded` hook fires when a CLAUDE.md or rules file enters context, with a load reason of `session_start`, `nested_traversal`, `path_glob_match`, `include` or `compact`; it cannot block, so it serves as an audit log. Subagents normally get the same layers, but the built-in Explore and Plan agents start without them, and a custom agent can skip them with `omitClaudeMd: true` in its frontmatter. `/init` drafts a first CLAUDE.md from the codebase.",
+        "snippet": [
+          "\"InstructionsLoaded\": [{\"hooks\": [{\"type\": \"command\",",
+          "                        \"command\": \"jq -c . >> ~/.claude/instructions.log\"}]}]"
+        ],
+        "lang": "json"
+      },
+      "runtime": {
+        "text": "At launch Claude Code collects CLAUDE.md and CLAUDE.local.md from the working folder and every folder above it, joins them top down, and sends them as a user message after the system prompt: the model reads them, but nothing guarantees it complies. Subfolder files, and rules with `paths`, load only when the model reads, writes or edits a matching file there. Every loaded line, imports included, costs context on every turn, so keep each file under about 200 lines; after `/compact` the root CLAUDE.md is re-read from disk, while on-demand files load again only when needed. When sessions behave differently, `/memory` lists and opens the memory files, and `/context all` shows, under Memory files, which ones actually loaded.",
+        "snippet": [
+          "/memory",
+          "/context all"
+        ],
+        "lang": "text"
+      },
+      "sources": [
+        "https://code.claude.com/docs/en/memory",
+        "https://code.claude.com/docs/en/agent-sdk/modifying-system-prompts",
+        "https://code.claude.com/docs/en/agent-sdk/python",
+        "https://code.claude.com/docs/en/hooks",
+        "https://code.claude.com/docs/en/sub-agents"
+      ]
+    },
+    {
+      "id": "commands-skills",
+      "title": "Slash commands and skills",
+      "tasks": [
+        "3.2"
+      ],
+      "scenario": 2,
+      "plain": "Parcelo is a small parcel tracking shop, and its team asks Claude Code to do the same jobs again and again. So the team writes each job down once, as a file in the shared repository. Before a pull request, anyone types /pr-check, and Claude Code follows the team's checklist: is there a test, is the API documented, does any log line show a customer's address. A skill such as map-legacy is a fuller job in its own folder: it runs in a separate helper, so the long scan of the old carrier feed stays out of the main chat, and the model can start it by itself when a question about that code matches its description. A risky one, like the release skill that pushes a version tag, is set so that only a person can start it.",
+      "code": {
+        "text": "In the Claude Agent SDK, skills and commands are files on disk, not objects you register in code. `setting_sources` loads them: the default takes user and project sources, and an explicit list needs `\"project\"` for `.claude/skills/` and `.claude/commands/`. The `skills` option limits which ones the model may call, but a prompt that starts with `/<name>` runs one directly, even when it is not listed. The `system` message with subtype `init` lists what loaded in its `slash_commands` field, so a program can check a command exists first.",
+        "snippet": [
+          "opts = ClaudeAgentOptions(setting_sources=[\"project\"], skills=\"all\", max_turns=10)",
+          "async for msg in query(prompt=\"/summarize-pr\", options=opts): print(msg)"
+        ],
+        "lang": "python"
+      },
+      "config": {
+        "text": "Team commands are Markdown files in `.claude/commands/`, committed so every clone has them; personal ones live in `~/.claude/commands/`. A skill is `.claude/skills/<name>/SKILL.md`, and its YAML frontmatter sets `description`, `argument-hint` (the autocomplete hint for the input it expects, such as `\"[folder]\"`), `allowed-tools`, `context: fork` with `agent`, and `disable-model-invocation`. For your own version of a team skill, copy it to `~/.claude/skills/` under a new name, because a personal skill with the same name would override the project one. Standards that always apply belong in CLAUDE.md; task workflows belong in skills, which load only when used.",
+        "snippet": [
+          "context: fork",
+          "allowed-tools: Read Grep Glob"
+        ],
+        "lang": "yaml"
+      },
+      "ext": {
+        "text": "With `context: fork` (and, say, `agent: Explore`), a skill runs in a subagent, so a noisy codebase scan sends back only its findings. Frontmatter `hooks` can add a `PreToolUse` check that is registered when the skill is invoked and lasts until the conversation is cleared or ended, or is removed after one run with `once: true`. A `UserPromptExpansion` hook in settings can block or add context as a typed command expands, which a `PreToolUse` hook on the `Skill` tool never sees; plugins ship skills under the name `/plugin-name:skill-name`, and MCP servers can expose prompts as commands. A real limit on tools comes from frontmatter (`allowed-tools` on the exam; in Claude Code it pre-approves tools and `disallowed-tools` denies them) or a hook, never from a sentence in the body.",
+        "snippet": [
+          "\"UserPromptExpansion\": [{\"matcher\": \"deploy\", \"hooks\": [{\"type\": \"command\",",
+          "  \"command\": \"./check-branch.sh\"}]}]"
+        ],
+        "lang": "json"
+      },
+      "runtime": {
+        "text": "At session start only each skill's name and description are in context, cut at 1,536 characters; the body loads when someone types the command or the model calls the `Skill` tool. Before the model sees it, `$ARGUMENTS` (or `$0`, `$1`) is filled in and each `!` backtick command runs and is replaced by its output; if one fails, the whole invocation stops. A forked skill starts fresh and cannot see the chat, so its text must state the whole job, and only its result returns to the main conversation. After compaction the latest use of each skill is re-attached, up to 5,000 tokens each and 25,000 in total.",
+        "snippet": [
+          "claude -p \"/codebase-scan src/api\" --output-format json"
+        ],
+        "lang": "bash"
+      },
+      "sources": [
+        "https://code.claude.com/docs/en/skills",
+        "https://code.claude.com/docs/en/agent-sdk/skills",
+        "https://code.claude.com/docs/en/hooks",
+        "https://code.claude.com/docs/en/tools-reference"
+      ]
+    },
+    {
+      "id": "path-rules",
+      "title": "Path-specific rules",
+      "tasks": [
+        "3.3"
+      ],
+      "scenario": 2,
+      "plain": "Parcelo's repository holds React screens, API handlers, test files and an old carrier feed, and each kind of file has its own standards. If every standard loaded at the start, the model would carry the React rules while it fixed an API bug. So the team writes short rule files, each tagged with a file pattern, such as every file whose name has .test in the middle. A rule stays out of the way until the model opens a matching file: open the orders handler and the API rules arrive, open the parcel card test and the React and testing rules arrive together. Only the security rule has no pattern, so it is read in every session, because it always applies.",
+      "code": {
+        "text": "Rules have no API call: Claude Code reads them from disk, so the Agent SDK gets them only when the project setting source loads, as it does by default; an explicit list such as `setting_sources=[\"project\"]` must include it. A tool call sets off a scoped rule: `Read`, `Write` or `Edit` on a matching file, or a Bash command that counts as a read, such as `cat` of one file. A change made by a shell command such as `sed -i` does not, so a convention that must cover shell edits needs a rule without `paths`.",
+        "snippet": [
+          "opts = ClaudeAgentOptions(cwd=\"/repo\", setting_sources=[\"project\"])"
+        ],
+        "lang": "python"
+      },
+      "config": {
+        "text": "A rule is any Markdown file under `.claude/rules/` (subfolders too) whose YAML frontmatter has a `paths` key listing globs such as `\"**/*.test.tsx\"` or `\"infra/**/*.{tf,tfvars}\"`, read relative to the folder that holds `.claude`. `paths` is the only key Claude Code reads. Without it the rule loads at launch like CLAUDE.md, and an `@` import from CLAUDE.md also loads the file at launch, ignoring its globs, so neither saves context. One glob reaches test files in every folder, which a folder-level CLAUDE.md cannot do.",
+        "snippet": [
+          "paths:",
+          "  - \"**/*.test.tsx\""
+        ],
+        "lang": "yaml"
+      },
+      "ext": {
+        "text": "Rules do nothing by themselves, so the useful extension is watching them load. The `InstructionsLoaded` hook fires on every load; its matcher checks `load_reason` (`path_glob_match` for a scoped rule), and its input has `file_path`, `globs` and `trigger_file_path`. It cannot block or change a load, so it is for logging and audit. The model usually follows a rule, so a convention that must always hold also needs a `PreToolUse` hook or a CI check.",
+        "snippet": [
+          "\"InstructionsLoaded\": [{\"matcher\": \"path_glob_match\", \"hooks\": [{\"type\": \"command\",",
+          "  \"command\": \"cat >> \\\"$CLAUDE_PROJECT_DIR/loaded.jsonl\\\"\"}]}]"
+        ],
+        "lang": "json"
+      },
+      "runtime": {
+        "text": "At launch the model sees CLAUDE.md and rules without `paths`, but no scoped rule. When it first reads or edits a matching file such as `src/cart/Cart.test.tsx`, Claude Code strips the frontmatter and adds the rule's text to the context; after a compaction it loads again on demand. YAML that does not parse counts as no `paths`, so the rule loads in every session, and `claude --debug` shows the error. The saving is tokens and attention: someone who only touches React files never pays for the Terraform rule.",
+        "snippet": [
+          "{\"load_reason\": \"path_glob_match\", \"globs\": [\"**/*.test.tsx\"]}"
+        ],
+        "lang": "json"
+      },
+      "sources": [
+        "https://code.claude.com/docs/en/memory",
+        "https://code.claude.com/docs/en/hooks",
+        "https://code.claude.com/docs/en/agent-sdk/skills"
+      ]
+    },
+    {
+      "id": "plan-mode",
+      "title": "Plan mode vs direct execution",
+      "tasks": [
+        "3.4"
+      ],
+      "scenario": 2,
+      "plain": "Parcelo's backlog shows why the choice matters. Ticket PAR-101 asks the app to reject a delivery date in the past: one function, one clear fix, so the model just makes the change. Ticket PAR-103 asks to cache shipping quotes for ten minutes, and real choices are still open: keep the cache in memory or in Redis, and what to show when the carrier is down. For that one the model starts in plan mode: it reads the code without changing anything, writes a plan, and waits for a developer to approve it or send it back. Ticket PAR-104 only asks which code sends data to other companies, so the Explore helper searches the repository in its own space and returns a short answer, keeping hundreds of file reads out of the main conversation.",
+      "code": {
+        "text": "In the Agent SDK, set `permission_mode=\"plan\"` in `ClaudeAgentOptions`: the model explores and writes a plan, and most file-tool edits reach your `can_use_tool` callback even when an allow rule matches, unless auto mode's classifier reviews them. With `ClaudeSDKClient`, calling `set_permission_mode(\"acceptEdits\")` after you approve turns plan-then-execute into code. Subagents inherit plan mode, even one defined with `acceptEdits`, so handing work to one does not skip the review.",
+        "snippet": [
+          "opts = ClaudeAgentOptions(permission_mode=\"plan\", setting_sources=[\"project\"])",
+          "await client.set_permission_mode(\"acceptEdits\")"
+        ],
+        "lang": "python"
+      },
+      "config": {
+        "text": "In a session, Shift+Tab cycles the permission modes, plan mode included, and `/plan` before a prompt enters it too, unless your version opens `/plan` as a sidebar plan. `claude --permission-mode plan` starts in plan mode, also with `-p`, and `permissions.defaultMode` set to `\"plan\"` in `.claude/settings.json` makes it a project's default. The built-in Explore subagent needs no setup, but a project subagent named `Explore` replaces it, for example to set `model: haiku`.",
+        "snippet": [
+          "{\"permissions\": {\"defaultMode\": \"plan\"}}"
+        ],
+        "lang": "json"
+      },
+      "ext": {
+        "text": "Plan mode runs on tools: `ExitPlanMode` presents the plan for approval, and `Agent` starts subagents such as Explore and Plan, which have no Edit or Write tools and do not load CLAUDE.md. A `PreToolUse` hook's input carries `permission_mode`, so a script can act differently while it reads `\"plan\"`, and a hook matching `ExitPlanMode` can log or block each plan. A skill with `context: fork` and `agent: Explore` turns a discovery phase into something the team can reuse.",
+        "snippet": [
+          "\"PreToolUse\": [{\"matcher\": \"ExitPlanMode\", \"hooks\": [{\"type\": \"command\",",
+          "  \"command\": \"./log-plan.sh\"}]}]"
+        ],
+        "lang": "json"
+      },
+      "runtime": {
+        "text": "While planning, reads run freely and file-tool edits wait, but shell commands can still run (prompted, or checked by the auto mode classifier) and so can still change files. When the model calls `ExitPlanMode`, you choose: approve and let edits go ahead (auto mode or auto-accept edits), approve but review each edit, or keep planning; `Ctrl+G` opens the plan in your editor first. Explore searches at quick, medium or very thorough depth in its own context window, so hundreds of reads cost its tokens, not the main chat's, and only its summary returns. A bigger context window does not fix noisy discovery; a separate context does.",
+        "snippet": [
+          "claude -p --permission-mode plan \"Plan the moment-to-date-fns migration\""
+        ],
+        "lang": "bash"
+      },
+      "sources": [
+        "https://code.claude.com/docs/en/permission-modes",
+        "https://code.claude.com/docs/en/agent-sdk/permissions",
+        "https://code.claude.com/docs/en/sub-agents",
+        "https://code.claude.com/docs/en/tools-reference",
+        "https://code.claude.com/docs/en/hooks"
+      ]
+    },
+    {
+      "id": "refinement",
+      "title": "Iterative refinement",
+      "tasks": [
+        "3.5"
+      ],
+      "scenario": 2,
+      "plain": "Parcelo's office script needs a function that turns a weight a seller typed, such as 1,5 kg, into grams. Nobody can say every case in one sentence, so the model starts by asking questions: is the comma a decimal point, what does a number with no unit mean, and what comes back when the text makes no sense. The developer answers, adds a few real examples with the right result, and writes tests for the odd cases. The first attempt fails two of them, and only those failures go back to the model, each with the input, the expected grams and what it really returned. The two bugs, the comma and the capital-letter units, affect each other, so they are reported in one message rather than fixed one at a time.",
+      "code": {
+        "text": "In API code, a round of refinement is just the next user message in the same `messages` list. When a prose rule keeps being misread, send two or three real input and expected output pairs, not a longer rule. With tests, your code runs them and sends back only the failing cases, each as input, expected and actual, so the model sees exactly where it went wrong. Bugs that touch the same field or rule share one message with a note on how they interact; an unrelated bug gets its own round.",
+        "snippet": [
+          "fail = f\"input: {c.input}\\nexpected: {c.expected}\\nactual: {run(c.input)}\"",
+          "messages.append({\"role\": \"user\", \"content\": fail})"
+        ],
+        "lang": "python"
+      },
+      "config": {
+        "text": "The most useful refinement setting is a check the model can run itself, so the exact test command goes in `CLAUDE.md`. Worked examples for awkward records can live in a file pulled into `CLAUDE.md` with an `@path` import, or be attached to one prompt by typing `@` and the path. Write the expected outputs yourself: tests the model writes from the same vague prompt only echo its own reading. For an unfamiliar area the setup is a prompt, not a file: ask to be interviewed until a spec can be written, save it as, say, `SPEC.md`, and build from it in a fresh session.",
+        "snippet": [
+          "- Run one test file: pytest tests/test_migrate.py -q",
+          "- Expected outputs for edge-case records: @docs/migration-examples.md"
+        ],
+        "lang": "markdown"
+      },
+      "ext": {
+        "text": "A `Stop` hook in `.claude/settings.json` makes \"keep going until the tests pass\" a rule the harness enforces, not a request. When the model tries to end its turn, the hook runs the suite: exit code 2 blocks the stop, and what the command wrote to stderr goes back to the model as the reason. After eight blocked stops in a row with no tool call between them, Claude Code overrides the next block and ends the turn (the `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` variable raises the cap). For a second opinion, the bundled `/code-review` skill reviews the diff in a fresh subagent that has not seen the conversation.",
+        "snippet": [
+          "\"Stop\": [{\"hooks\": [{\"type\": \"command\",",
+          "  \"command\": \"pytest -q 1>&2 || exit 2\"}]}]"
+        ],
+        "lang": "json"
+      },
+      "runtime": {
+        "text": "Every round stays in the context window (your message, the new code and the test output), so paste only the failing cases, not a whole log. In an interactive session the interview comes as multiple-choice questions through the `AskUserQuestion` tool before any code is written; in an unattended `-p` run nobody can answer, and `dontAsk` mode or `--permission-prompts none` removes that tool, so the interview has to happen before the run. After two failed corrections, a third mostly adds failed attempts to reread, so `/clear` and one better prompt that folds in what you learned usually works better. `Esc` stops a drifting turn, and `/rewind` rolls the code, the conversation or both back to an earlier prompt.",
+        "snippet": [
+          "I want to cache stock levels but haven't thought it through. Interview me first."
+        ],
+        "lang": "text"
+      },
+      "sources": [
+        "https://code.claude.com/docs/en/best-practices",
+        "https://code.claude.com/docs/en/hooks",
+        "https://code.claude.com/docs/en/memory",
+        "https://code.claude.com/docs/en/headless",
+        "https://code.claude.com/docs/en/code-review-local",
+        "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+      ]
+    },
+    {
+      "id": "ci-cd",
+      "title": "Claude Code in CI/CD",
+      "tasks": [
+        "3.6"
+      ],
+      "scenario": 5,
+      "plain": "Every time a developer pushes to a pull request on the checkout library, the pipeline starts Claude Code with no person watching. Nobody can answer a question halfway through, so the run must start, finish by itself and write its findings to a file that the gate script can read. The review rules, such as what counts as a bug and how serious each level is, come from files in the repository, so every push is judged the same way. Hard limits on turns and spending stop a confused run before it costs too much. The review also runs in a fresh session, because the session that wrote the code tends to defend its own choices.",
+      "code": {
+        "text": "A script calls `claude -p` and reads one JSON envelope from stdout, or uses the Agent SDK's `query()` with `ClaudeAgentOptions(max_turns=..., max_budget_usd=..., output_format={\"type\": \"json_schema\", \"schema\": ...})`. Either way, check `subtype` and `is_error` before trusting anything: a failed API call still says `subtype` `success` with `is_error` true, and a clean run can carry no `structured_output` at all, for example when the model declined. Only then post the findings as inline comments. A re-review after new commits sends the earlier findings and asks only for new or still open issues; test generation lists the existing tests by name.",
+        "snippet": [
+          "ok = env[\"subtype\"] == \"success\" and not env[\"is_error\"]",
+          "data = env.get(\"structured_output\") if ok else None"
+        ],
+        "lang": "python"
+      },
+      "config": {
+        "text": "Everything is set on the command line. `-p` (long form `--print`) runs one prompt and exits; `--output-format json` with `--json-schema` (the schema text, not a file name) gives validated data, and `--json-schema`, `--max-turns` and `--max-budget-usd` work only in print mode. `--append-system-prompt` or `--append-system-prompt-file` add to Claude Code's own system prompt, while `--system-prompt` replaces all of it. Test standards and fixtures come from `CLAUDE.md` and `.claude/rules/` as usual, but `--bare` skips `CLAUDE.md`, hooks, skills and MCP servers; `REVIEW.md` holds rules for reviews only.",
+        "snippet": [
+          "claude -p \"/review-pr\" --output-format json --json-schema \"$(cat schema.json)\" \\",
+          "  --append-system-prompt-file REVIEW.md --max-turns 20 --max-budget-usd 1"
+        ],
+        "lang": "bash"
+      },
+      "ext": {
+        "text": "A custom command or a skill runs in a `-p` run when the prompt starts with its name, so `-p \"/review-pr\"` keeps the review steps in the repository. On GitHub, `anthropics/claude-code-action@v1` takes a `prompt` (that slash command works once `actions/checkout` has put the files on the runner) and `claude_args` for the same CLI flags, such as `--max-turns`. Without `--bare`, a `-p` run executes the hooks in `.claude/settings.json` and connects the servers in `.mcp.json` even in a folder nobody has trusted, so a pull request must not be able to change them. Likewise, the managed Code Review service reads `REVIEW.md` only from the base or default branch.",
+        "snippet": [
+          "- uses: anthropics/claude-code-action@v1",
+          "  with: { anthropic_api_key: \"${{ secrets.ANTHROPIC_API_KEY }}\", prompt: \"/review-pr\" }"
+        ],
+        "lang": "yaml"
+      },
+      "runtime": {
+        "text": "Without `-p`, an interactive session opens and waits for the next message until the runner times out. A run that hits a cap ends with `subtype` `error_max_turns` or `error_max_budget_usd` and no `result`, but still reports `session_id` and an estimated `total_cost_usd`; the budget is checked after each model response, so spend can pass it by about one response. Review in a fresh session, with no `--continue` or `--resume`: the session that wrote the code carries its own reasoning and tends to defend it. In `--permission-mode dontAsk`, a call that would need a yes is refused, not left waiting.",
+        "snippet": [
+          "claude -p \"$PROMPT\" --output-format json | jq -r '.subtype, .total_cost_usd'"
+        ],
+        "lang": "bash"
+      },
+      "sources": [
+        "https://code.claude.com/docs/en/headless",
+        "https://code.claude.com/docs/en/cli-reference",
+        "https://code.claude.com/docs/en/github-actions",
+        "https://code.claude.com/docs/en/agent-sdk/agent-loop",
+        "https://code.claude.com/docs/en/agent-sdk/structured-outputs",
+        "https://code.claude.com/docs/en/code-review",
+        "https://code.claude.com/docs/en/best-practices"
+      ]
+    },
+    {
+      "id": "prompt-criteria",
+      "title": "Explicit criteria and few-shot prompts",
+      "tasks": [
+        "4.1",
+        "4.2"
+      ],
+      "scenario": 5,
+      "plain": "The review bot in the CI pipeline was told only to \"be conservative\", so it had to guess what matters. It flagged harmless things, such as a comment that was not precise or a query that was already safe, next to real bugs, and developers soon stopped reading its comments, even the useful ones. The fix is to write the rules down: report bugs, security holes and broken contracts, skip style, and say what high, medium and low mean, with a line of code for each. Then add two to four worked cases from the checkout library, each showing a hard call, the reason for it and the exact shape of the finding. With clear rules and a few good examples, the same change gets the same verdict on every push.",
+      "code": {
+        "text": "In the Messages API, criteria and examples go in the `system` parameter, so every call sees them and only the user message changes. The criteria are a REPORT and a DO NOT REPORT list, each category with a short code sample, and severity levels defined by impact, each with a high and a low case of similar code. Examples sit in `<examples>` and `<example>` tags: the input, one short reasoning line, and the answer in the exact finding format. To force that format you can also pass a tool whose `input_schema` limits `category` to an `enum` of reportable names, with `tool_choice` `{\"type\": \"tool\", \"name\": ...}`; dropping a noisy name from the enum turns that category off while its prompt is being fixed.",
+        "snippet": [
+          "system = RULES + \"\\n\\n<examples>\\n\" + \"\\n\".join(EXAMPLES) + \"\\n</examples>\"",
+          "r = client.messages.create(model=MODEL, max_tokens=4096, system=system, messages=msgs)"
+        ],
+        "lang": "python"
+      },
+      "config": {
+        "text": "In Claude Code the criteria live in files, not in a long prompt typed each time. `CLAUDE.md` is read for every task; a root `REVIEW.md` says what a review reports, what it skips and what each severity means, and both the Code Review service and the `/code-review` command read it from the default branch, never from the pull request's own changes. Shared examples for one kind of file go in `.claude/rules/` with a `paths` list in the frontmatter, so they load only when the model reads or edits a matching file. In CI, pass the same file with `--append-system-prompt-file REVIEW.md`.",
+        "snippet": [
+          "paths:",
+          "  - \"src/**/*.ts\""
+        ],
+        "lang": "yaml"
+      },
+      "ext": {
+        "text": "A reviewer subagent in `.claude/agents/reviewer.md` keeps its criteria and examples in its own body, which becomes its system prompt; its `description` tells the main session when to delegate. A skill or plugin, such as the official `code-review` plugin, packages the same instructions for reuse across repositories. Hooks enforce fixed rules, so they are not the tool for judgement calls like severity, which criteria and examples shape. An `enum` of allowed categories in a schema, passed through `--json-schema` or a tool definition, keeps every finding inside the agreed list.",
+        "snippet": [
+          "name: reviewer",
+          "description: Reviews a diff against REVIEW.md. Use after code changes."
+        ],
+        "lang": "yaml"
+      },
+      "runtime": {
+        "text": "Vague words like \"be conservative\" or \"high confidence only\" do not change which issues the model thinks matter, and its self-rated confidence is poorly calibrated, so a filter on the score lets style nits through. Named categories with paired flag and do-not-flag examples lift precision on borderline cases; examples that carry their reasoning help the model judge patterns no example shows, and in extraction one worked example per document layout cuts empty required fields and invented values. Examples cost input tokens on every call, so keep them few and targeted. Mark the system block with `cache_control` so repeated calls read it from the cache; a block shorter than the model's minimum cacheable length is quietly not cached.",
+        "snippet": [
+          "system=[{\"type\": \"text\", \"text\": system, \"cache_control\": {\"type\": \"ephemeral\"}}]"
+        ],
+        "lang": "python"
+      },
+      "sources": [
+        "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices",
+        "https://platform.claude.com/docs/en/build-with-claude/prompt-caching",
+        "https://code.claude.com/docs/en/memory",
+        "https://code.claude.com/docs/en/code-review",
+        "https://code.claude.com/docs/en/code-review-local",
+        "https://code.claude.com/docs/en/best-practices",
+        "https://code.claude.com/docs/en/github-actions",
+        "https://code.claude.com/docs/en/headless"
+      ]
+    },
+    {
+      "id": "structured-output",
+      "title": "Structured output with tool use and JSON schema",
+      "tasks": [
+        "4.3"
+      ],
+      "scenario": 6,
+      "plain": "A supplier invoice arrives in the inbox as plain text, and the accounts payable ledger needs a clean record from it: vendor, invoice number, dates, line items, tax and total. Instead of letting the model write a free reply, the system gives it a schema, a fixed list of fields with a type for each, and the model fills those fields in by calling a tool. The program can then read every value directly, with nothing to cut out of loose text. The shape is guaranteed but the facts are not, so a record that fits perfectly can still carry a wrong total. The schema also lets a field stay empty when the invoice does not say, so the model is never pushed to invent a value just to fill a gap.",
+      "code": {
+        "text": "Describe the record as a tool whose `input_schema` is a JSON schema, mark it `strict: true`, and send it in `tools`. When the reply ends with `stop_reason` `\"tool_use\"`, the `tool_use` block's `input` is already a parsed dict: read `block.input` as data, and `block.name` says which schema ran; nothing is parsed out of reply text. For a plain answer in a fixed shape with no tool at all, `output_config.format` with `type: \"json_schema\"` (or `client.messages.parse()` with a Pydantic model, read from `parsed_output`) does the same job. In the Agent SDK, the `output_format` option returns the data as `structured_output` on the result message.",
+        "snippet": [
+          "call = next(b for b in resp.content if b.type == \"tool_use\")",
+          "record, schema_used = call.input, call.name"
+        ],
+        "lang": "python"
+      },
+      "config": {
+        "text": "The shape is set in the tool definition, and strict mode needs `additionalProperties: false` on every object. Growing categories get an `enum` with an `\"other\"` value plus a detail string, `\"unclear\"` covers values a document leaves open, and a value a source may lack is `[\"string\", \"null\"]`, so null beats a guess (OpenAPI's `nullable`, `oneOf` and numeric limits such as `minimum` and `maximum` are rejected with a 400). `tool_choice` `auto` lets the model answer in text, `any` makes it call one of several document schemas, and `{\"type\": \"tool\", \"name\": ...}` forces one extraction before enrichment; the current docs say Opus 5.6 and 5.5, Sonnet 5.6 and 5.5, Fable 5.2 and 5.1 and Mythos 5.2 and 5.1 answer both forced types with a 400, so on those keep `auto`, offer only the tool needed, ask for it in the message and check for the call in code. Normalisation rules, such as ISO 8601 dates and amounts as plain numbers, go in the system prompt beside the schema.",
+        "snippet": [
+          "\"tool_choice\": {\"type\": \"tool\", \"name\": \"extract_metadata\"}",
+          "\"invoice_date\": {\"type\": [\"string\", \"null\"], \"format\": \"date\"}"
+        ],
+        "lang": "json"
+      },
+      "ext": {
+        "text": "In Claude Code, `--json-schema` (print mode only, read with `--output-format json`) and the Agent SDK's `output_format` add a built-in `StructuredOutput` tool: an object that does not match gets a `tool_result` with `is_error: true` and the agent tries again, and if it never fits the run ends with subtype `error_max_structured_output_retries` and no `structured_output` field. An MCP server can declare an `outputSchema` on a tool, so its results come back as typed `structuredContent`. A `PostToolUse` hook matched to the extraction tool's `mcp__<server>__<tool>` name can check meaning, such as totals that do not add up, and return `\"decision\": \"block\"` with a `reason` the model reads beside the result. A skill can carry the schema file and normalisation rules so every run fills in the same fields.",
+        "snippet": [
+          "claude -p \"Extract the invoice in inv.txt\" --output-format json \\",
+          "  --json-schema \"$(cat invoice.schema.json)\""
+        ],
+        "lang": "bash"
+      },
+      "runtime": {
+        "text": "Trust the input only when `stop_reason` is `\"tool_use\"`: `max_tokens` can cut a call short, and on models newer than the 5.5 generation a strict call can rarely stop with `schema_enforcement_failed`, so discard the reply and send the request once more. A forced call starts straight with the `tool_use` block, with no preamble and no thinking, and on models that allow forcing it is an error together with manual extended thinking (`thinking: {type: \"enabled\"}`). The API compiles each new schema into a grammar before the model runs (kept for up to 24 hours after last use), which can add latency, and changing `tool_choice` between requests invalidates the cached messages. Shape is guaranteed, meaning is not: line items that miss the stated total, or a value in the wrong field, still pass the schema and must be caught in code.",
+        "snippet": [
+          "if resp.stop_reason != \"tool_use\":",
+          "    raise RuntimeError(f\"no record: stopped with {resp.stop_reason}\")"
+        ],
+        "lang": "python"
+      },
+      "sources": [
+        "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools",
+        "https://platform.claude.com/docs/en/agents-and-tools/tool-use/strict-tool-use",
+        "https://platform.claude.com/docs/en/build-with-claude/structured-outputs",
+        "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules",
+        "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting",
+        "https://platform.claude.com/docs/en/build-with-claude/prompt-caching",
+        "https://code.claude.com/docs/en/agent-sdk/structured-outputs",
+        "https://code.claude.com/docs/en/cli-reference",
+        "https://code.claude.com/docs/en/headless",
+        "https://code.claude.com/docs/en/hooks"
+      ]
+    },
+    {
+      "id": "validation-retry",
+      "title": "Validation and retry loops",
+      "tasks": [
+        "4.4"
+      ],
+      "scenario": 6,
+      "plain": "An invoice comes back from extraction with line items that add up to 412.00, while the total printed on the invoice says 421.00. The schema cannot catch this, because each number is valid on its own, so a small check in code compares them. When a check fails, the system sends the model the same document, its own record and the exact error, and the model often spots the misread digit on the next try. If a value is simply not in the invoice, no retry can produce it, so the field stays empty, the loop stops and a person fills the gap. If the document contradicts itself, both versions are kept and a person decides, rather than the model quietly picking one.",
+      "code": {
+        "text": "After a strict extraction, your own `check()` tests what the schema cannot relate: line items against `stated_total` (kept beside a `calculated_total`), dates in order, ids that really exist. On a failure, append the assistant reply unchanged, then a user `tool_result` with the same `tool_use_id`, `is_error: true` and the exact error text, so the retry carries the document, the failed record and the specific fault. Cap the loop at one or two retries, retry only faults a second look can fix, and set `requires_human_review` when the retry still fails or `conflict_detected` is true.",
+        "snippet": [
+          "msgs += [{\"role\": \"assistant\", \"content\": resp.content}, {\"role\": \"user\", \"content\": [",
+          "    {\"type\": \"tool_result\", \"tool_use_id\": call.id, \"is_error\": True, \"content\": err}]}]"
+        ],
+        "lang": "python"
+      },
+      "config": {
+        "text": "The checks are code, but configuration gives them their shape. The schema holds `stated_total` and `calculated_total`, a `conflict_detected` boolean, a `conflicting_values` list with the source of each, and fields that allow null, so \"absent\" is a legal answer, not an error. The system prompt says every value must come from the document and no number may be changed just to make a sum agree, while the retry limit is a constant in code. In Claude Code, the hook that runs the checks sits under `hooks` in `.claude/settings.json`, and `--max-turns` (print mode) or the Agent SDK's `max_turns` caps how many turns a fix-and-check loop may take.",
+        "snippet": [
+          "\"conflict_detected\": {\"type\": \"boolean\"},",
+          "\"calculated_total\": {\"type\": [\"number\", \"null\"]}"
+        ],
+        "lang": "json"
+      },
+      "ext": {
+        "text": "Hooks make the check deterministic, the same every time, rather than a hope written in a prompt: a `PostToolUse` hook can validate a tool's output and exit 2, or return `\"decision\": \"block\"` with a `reason`, so the model sees the exact error beside its result. A `Stop` hook that returns `\"decision\": \"block\"` keeps the agent working until the checks pass, and it should read `stop_hook_active` so it never blocks forever on a fault that will not clear. An MCP tool reports a failed call with `isError: true` and a specific message, which the model handles like any other error result. In a code-review skill, a `detected_pattern` field on each finding lets you count which patterns developers dismiss, then tighten that skill's rules.",
+        "snippet": [
+          "{\"decision\": \"block\", \"reason\": \"Line items sum to 412.00; the stated total is 421.00.\"}"
+        ],
+        "lang": "json"
+      },
+      "runtime": {
+        "text": "Each retry is a new request that re-sends the whole conversation, so input tokens and cost grow every round; keep `system` and `tools` unchanged so prompt caching still hits. The model sees its own failed record and an error tied to that call, and it often fixes a misread date or a missed line on the first retry. A second identical failure means the retry has nothing new to work with, so stop and send it to a person rather than spin. A value that never appears in the document only fails again or tempts the model to invent one, so the right answer is null plus a recorded reason.",
+        "snippet": [
+          "errors = check(record, document)",
+          "retry = bool(errors) and attempt < MAX_RETRIES and not only_missing_values(errors)"
+        ],
+        "lang": "python"
+      },
+      "sources": [
+        "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls",
+        "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules",
+        "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting",
+        "https://code.claude.com/docs/en/hooks",
+        "https://code.claude.com/docs/en/cli-reference",
+        "https://code.claude.com/docs/en/agent-sdk/structured-outputs"
+      ]
+    },
+    {
+      "id": "batch",
+      "title": "Batch processing",
+      "tasks": [
+        "4.5"
+      ],
+      "scenario": 6,
+      "plain": "Every evening the extraction system gathers the day's supplier invoices and purchase receipts, and nobody needs their records before morning. So it sends them to the model all together as one batch, which costs half as much and is finished within a day. The answers can come back in any order, so each request carries the document's own id, and the system uses that id to match every record to its invoice. Work that someone is waiting on, such as a check that must pass before code is merged, never goes this way. Nor does a job where the model must call one of the system's own tools and wait for the reply, because each request in a batch is answered in a single go.",
+      "code": {
+        "text": "Wrap each normal Messages body as `{\"custom_id\": ..., \"params\": ...}` and send the list with `client.messages.batches.create(requests=...)`. Poll `client.messages.batches.retrieve(batch.id)` until `processing_status` is `\"ended\"`, then read `client.messages.batches.results(batch.id)` and match each entry to its invoice by `custom_id`, never by position. Use the document's own id: a `custom_id` must be unique in the batch and match `^[a-zA-Z0-9_-]{1,64}$`.",
+        "snippet": [
+          "reqs = [{\"custom_id\": doc_id, \"params\": body} for doc_id, body in todo.items()]",
+          "batch = client.messages.batches.create(requests=reqs)"
+        ],
+        "lang": "python"
+      },
+      "config": {
+        "text": "Each `params` is a normal body (`model`, `max_tokens` of at least 1, `system`, `tools`, `messages`); a batch rejects `stream: true`, fast-mode `speed` and `fallbacks`. A batch holds up to 100,000 requests or 256 MB, and processing can outlast the five-minute cache, so shared context takes the one-hour cache, `\"ttl\": \"1h\"`. The schedule is part of the set-up too: sending every four hours plus 24 hours of processing still meets a 30-hour promise, and a fixed deadline needs sending at least 24 hours plus a margin before it.",
+        "snippet": [
+          "\"cache_control\": {\"type\": \"ephemeral\", \"ttl\": \"1h\"}"
+        ],
+        "lang": "json"
+      },
+      "ext": {
+        "text": "No Claude Code extension runs inside a batch request: no hooks, no subagents, and none of your own client-side tools (local MCP servers included) can be called and answered mid-request. So an agent loop would need one batch round, with up to 24 hours of waiting, per turn; tools that run on Anthropic's side, such as web search, code execution and the MCP connector, do run inside a batch request. Batching lives in your pipeline: a scheduled CI job sends it, a later job reads the results and runs the same validation checks, and blocking work like a pre-merge review stays on synchronous calls or `claude -p` in CI.",
+        "snippet": [
+          "on:",
+          "  schedule: [{cron: \"0 */4 * * *\"}]"
+        ],
+        "lang": "yaml"
+      },
+      "runtime": {
+        "text": "A new batch is `in_progress`, with `request_counts` showing progress, until it is `ended`: most finish within an hour, but the only limit is 24 hours, and anything still waiting comes back `expired`. Each result is `succeeded`, `errored`, `canceled` or `expired`; only `succeeded` is billed, at half price, even if `max_tokens` cut it short or it later fails your checks. Results come in any order and stay downloadable for 29 days after the batch was created. Resend only the failed `custom_id`s (the same request after a server error or expiry, one per page when an invoice was too long), and test a new prompt on a small sample first, so fewer requests need a second round.",
+        "snippet": [
+          "failed = [r.custom_id for r in client.messages.batches.results(batch.id)",
+          "          if r.result.type in (\"errored\", \"expired\")]"
+        ],
+        "lang": "python"
+      },
+      "sources": [
+        "https://platform.claude.com/docs/en/build-with-claude/batch-processing",
+        "https://platform.claude.com/docs/en/build-with-claude/prompt-caching",
+        "https://platform.claude.com/docs/en/build-with-claude/structured-outputs",
+        "https://code.claude.com/docs/en/headless"
+      ]
+    },
+    {
+      "id": "multi-pass-review",
+      "title": "Multi-instance and multi-pass review",
+      "tasks": [
+        "4.6"
+      ],
+      "scenario": 5,
+      "plain": "A developer pushes a change to the shop's checkout code, and the CI pipeline asks the model to review it. If the session that wrote the code also reviewed it, it would still remember why each choice seemed right, and it would tend to wave its own mistakes through. So the pipeline starts a fresh review run that sees only the code and the review rules. It also reviews in rounds: first the cart, discounts and payments files one at a time, then one run that looks only at how the files work together. Small, focused rounds mean no file gets skimmed, and the last round catches problems that sit between files.",
+      "code": {
+        "text": "In the Anthropic Python SDK a new instance is just a new request: the Messages API keeps nothing between calls, so a `client.messages.create()` whose `messages` hold only the code and the question cannot see the generator's reasoning. Pass one sends a request per file with a `system` prompt about local bugs. Pass two sends all files with a different `system` prompt about data and contracts flowing between them, without pass one's findings, so it does not anchor on them. Findings return in a fixed shape, with severity and self-reported confidence, through `output_config.format`.",
+        "snippet": [
+          "r = client.messages.create(model=MODEL, max_tokens=4096, system=LOCAL_RULES,",
+          "    messages=[{\"role\": \"user\", \"content\": file_text}])"
+        ],
+        "lang": "python"
+      },
+      "config": {
+        "text": "In Claude Code a reviewer is a subagent file in `.claude/agents/` whose frontmatter sets a `name`, a `description` and read-only `tools`; it starts in its own context window, without the conversation that wrote the code. In CI it is a fresh `claude -p` run with no `--continue` or `--resume`, so nothing of the author's session comes along, and `--output-format json` with `--json-schema` (print mode only) makes findings machine-readable. The per-file pass and the cross-file pass each get their own prompt, for example through `--append-system-prompt-file`.",
+        "snippet": [
+          "name: code-reviewer",
+          "tools: Read, Glob, Grep"
+        ],
+        "lang": "yaml"
+      },
+      "ext": {
+        "text": "A skill with `context: fork` runs in a new subagent that cannot see the conversation, and `agent:` picks the subagent type, such as the read-only reviewer. A coordinator can fan the per-file passes out to several subagents through the `Agent` tool (once called `Task`) and keep only the summaries. The bundled `/code-review` skill, alias `/review`, reviews the current diff, a branch, a path or a PR number. A `SubagentStop` hook can return `decision: \"block\"` with a `reason` to send a reviewer back when a finding lacks a required field.",
+        "snippet": [
+          "context: fork",
+          "agent: code-reviewer"
+        ],
+        "lang": "yaml"
+      },
+      "runtime": {
+        "text": "Each pass is its own request and token bill, so nine file passes plus one integration pass cost more than one big request, but no file is skimmed and identical code stops getting opposite verdicts. The reviewer sees only what you sent, not the generator's history, which is why it questions choices the author would defend. Findings from both passes are merged and de-duplicated, and a reply that ended on `max_tokens` is an unfinished review, never an empty one. Self-reported confidence routes findings to a person only after it is checked per category against labelled samples.",
+        "snippet": [
+          "if r.stop_reason == \"max_tokens\":",
+          "    raise RuntimeError(\"review was cut off: do not post an empty result\")"
+        ],
+        "lang": "python"
+      },
+      "sources": [
+        "https://code.claude.com/docs/en/sub-agents",
+        "https://code.claude.com/docs/en/skills",
+        "https://code.claude.com/docs/en/cli-reference",
+        "https://code.claude.com/docs/en/commands",
+        "https://code.claude.com/docs/en/hooks",
+        "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+      ]
+    },
+    {
+      "id": "context",
+      "title": "Managing context",
+      "tasks": [
+        "5.1",
+        "5.4"
+      ],
+      "scenario": 1,
+      "plain": "A customer tells the support agent that her lamp, order A-1001, arrived broken, then that a chair wobbles too, and at last asks what she has got back so far. By then the conversation is long, and the model can hold only a limited amount of text at once, called its context window. If the history were summed up again and again, a refund of exactly $47.50 could blur into \"some money\", and the answer would go wrong. So code copies the exact ids, amounts and dates from each tool result into a short case-facts block, and trims what the lookup order tool returns to the few fields that matter. That block goes first in every request and the new message last, because the model reads the start and end of a long text better than the middle.",
+      "code": {
+        "text": "The Messages API is stateless, so your code resends, and pays for, the whole `messages` list every turn. Before a `tool_result` joins it, cut it to the fields the task needs, and copy exact amounts, dates, order IDs and statuses into a case-facts block the program rebuilds and puts first in every request, outside any summary. `client.messages.count_tokens()` shows what the history and tool definitions cost. For big explorations, subagents run in their own requests and return short structured findings with source and date.",
+        "snippet": [
+          "slim = {k: order[k] for k in (\"order_id\", \"amount\", \"status\", \"return_by\")}",
+          "n = client.messages.count_tokens(model=MODEL, messages=msgs, tools=tools).input_tokens"
+        ],
+        "lang": "python"
+      },
+      "config": {
+        "text": "The project-root `CLAUDE.md` loads at session start and is re-read from disk after `/compact`, so lasting instructions go there, not in chat; an `@path` import like `@exploration-state/findings.md` brings the scratchpad into every new session. Rules in `.claude/rules/` with `paths` frontmatter load only when Claude works with matching files, which saves room. On the API, `context_management` with the `clear_tool_uses_20250919` edit (still beta, header `context-management-2025-06-27`) clears old tool results before the prompt reaches the model, while your own history stays whole.",
+        "snippet": [
+          "See @exploration-state/findings.md before answering questions about the codebase."
+        ],
+        "lang": "markdown"
+      },
+      "ext": {
+        "text": "The built-in Explore subagent, or a skill with `context: fork` and `agent: Explore`, reads noisy files in its own context window and returns only a summary. A `PreCompact` hook (matcher `manual` or `auto`) can save key findings to a file before the history is condensed, and a `SessionStart` hook with matcher `compact` or `resume` can put a state manifest back through `additionalContext`. A `PostToolUse` hook can swap a bulky order lookup for a trimmed one, in the tool's own output shape, with `updatedToolOutput`, before the model sees it.",
+        "snippet": [
+          "\"PreCompact\": [{\"matcher\": \"auto\",",
+          "  \"hooks\": [{\"type\": \"command\", \"command\": \"python save_findings.py\"}]}]"
+        ],
+        "lang": "json"
+      },
+      "runtime": {
+        "text": "Live, the context fills with history, tool definitions and raw tool output: a 40-field order lookup costs tokens every later turn though only a few fields matter. As it grows, middle facts get missed, and a long session turns inconsistent, citing \"typical patterns\" instead of the classes it found. `/context` shows what uses the space; `/compact` condenses the history but loses detail, so write findings down first. After a crash the coordinator loads the manifest and asks only the unanswered questions, and `--resume` is safe only while the earlier tool results are still true.",
+        "snippet": [
+          "/context",
+          "/compact keep every order ID, amount, date, and the file and line of each finding"
+        ],
+        "lang": "text"
+      },
+      "sources": [
+        "https://platform.claude.com/docs/en/build-with-claude/context-editing",
+        "https://platform.claude.com/docs/en/build-with-claude/token-counting",
+        "https://code.claude.com/docs/en/memory",
+        "https://code.claude.com/docs/en/commands",
+        "https://code.claude.com/docs/en/hooks",
+        "https://code.claude.com/docs/en/skills",
+        "https://code.claude.com/docs/en/sub-agents",
+        "https://code.claude.com/docs/en/cli-reference"
+      ]
+    },
+    {
+      "id": "escalation",
+      "title": "Escalation, human review and confidence",
+      "tasks": [
+        "5.2",
+        "5.5"
+      ],
+      "scenario": 1,
+      "plain": "A customer writes \"I want a real person\", and the support agent calls escalate_to_human on that same turn, without looking into the case first. Another customer is furious about a broken lamp, but the refund is simple and within policy, so the agent says sorry and fixes it: anger alone is no reason to hand over. When the get customer tool finds two people with the same name, the agent asks for the email on the account rather than guess which one is meant. If the policy says nothing about a request, or the same step fails twice, a person takes the case, with a note of the facts so far. Afterwards, people check a random few of the cases the agent felt sure about, in every kind of case, because the agent's own sense of being sure means little until it is tested against answers already known to be right.",
+      "code": {
+        "text": "Escalation is a tool, such as `escalate_to_human`, that takes a reason (a request for a person, a policy gap, no progress) and a handover note of the facts, so nobody starts again. If `lookup_customer` finds two or more matches, code returns a `tool_result` with `is_error: true` and a structured error: ask for another identifier, do not retry, so the model never picks one. Extraction returns each field as a value with a confidence from 0 to 1, through a forced tool call (`tool_choice` of type `tool`) on models that accept it, or, on the newest models, which answer forced tool use with a 400, through `output_config.format`. Code then checks each field against its own threshold.",
+        "snippet": [
+          "{\"type\": \"tool_result\", \"tool_use_id\": tu.id, \"is_error\": True,",
+          " \"content\": '{\"errorCategory\": \"ambiguity\", \"isRetryable\": false, \"matchCount\": 2}'}"
+        ],
+        "lang": "python"
+      },
+      "config": {
+        "text": "The escalation rules sit in the system prompt, with a few worked examples of handing over versus resolving. Claude Code can also keep them in `CLAUDE.md` or `.claude/rules/`; a plain Messages API app reads no files. Review thresholds live in the app's own config: a default per field, and overrides for weak segments (one document type, one vendor country), each tuned on a labelled validation set to a precision target. Sampling is set per stratum, so confident output in every segment is still checked.",
+        "snippet": [
+          "\"thresholds\": {\"default\": 0.80, \"segment_overrides\": {\"field:date|vendor:JP\": 0.95}}"
+        ],
+        "lang": "json"
+      },
+      "ext": {
+        "text": "Hooks turn the rules into code the model cannot argue past. A `PreToolUse` hook returns `permissionDecision: \"deny\"` with a reason when no policy covers an action or the customer is not yet identified. A `PostToolUse` hook can use `updatedToolOutput` to swap a many-match lookup for an ambiguity error in the tool's own output shape; an MCP tool flags such a failure with `isError: true`. A ticketing MCP server or review queue can take the handover note, so a person starts with full context.",
+        "snippet": [
+          "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\",",
+          "  \"permissionDecisionReason\": \"Policy is silent on competitor price matching\"}}"
+        ],
+        "lang": "json"
+      },
+      "runtime": {
+        "text": "A customer who asks for a person is handed over on that turn, before any investigation. An angry customer with a simple, in-policy problem gets an acknowledgement and a fix, and a person only if they ask again; mood scores and the model's confidence never trigger escalation, as both are poor guides to how hard a case is. In review, 97% overall can hide 62% on Japanese-vendor dates, so accuracy is split by document type and field before review is cut, and low-confidence or contradictory documents go to people, riskiest first, within the day's capacity. Re-measure after any prompt or model change; big validation runs suit the Message Batches API: half the cost, done within 24 hours, each result matched to its request by `custom_id`.",
+        "snippet": [
+          "sample = random.sample(auto_ok[segment], k=min(4, len(auto_ok[segment])))"
+        ],
+        "lang": "python"
+      },
+      "sources": [
+        "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools",
+        "https://platform.claude.com/docs/en/build-with-claude/structured-outputs",
+        "https://platform.claude.com/docs/en/build-with-claude/batch-processing",
+        "https://code.claude.com/docs/en/hooks",
+        "https://code.claude.com/docs/en/memory"
+      ]
+    },
+    {
+      "id": "provenance",
+      "title": "Provenance and uncertainty",
+      "tasks": [
+        "5.6"
+      ],
+      "scenario": 3,
+      "plain": "The research system is asked how cities cut heat in summer. The web search and document analysis subagents bring back findings, and every claim travels with its source, its date and the exact words it came from. One lab reports that streets with lots of trees were 1.6 °C cooler at two in the afternoon than streets with few, while a university reports that trees lower the whole city's daily average by 0.7 °C. The synthesis subagent does not pick one or average them: it keeps both, each with its source, and notes that they measured different things. If any step on the way squashes the findings into one tidy paragraph, the link back to the sources is lost for good, and the final report can no longer say who found what.",
+      "code": {
+        "text": "Each research subagent returns findings in a fixed shape: every claim carries its own `source_url`, `source_name`, `publication_date`, `data_collection_date`, `relevant_excerpt` and `methodological_notes`, and code accepts it only if the excerpt really appears in the source. To let the API find passages, send the paper as a `document` block with `citations` enabled and read `cited_text` from the answer; citations cannot be combined with `output_config.format`, which returns a 400. Synthesis gets the findings as records, not prose, and must keep and merge the claim-source pairs.",
+        "snippet": [
+          "{\"type\": \"document\", \"source\": {\"type\": \"text\", \"media_type\": \"text/plain\",",
+          "  \"data\": paper_text}, \"title\": \"State Bulletin\", \"citations\": {\"enabled\": True}}"
+        ],
+        "lang": "python"
+      },
+      "config": {
+        "text": "The rules sit in the output schema as `required` fields: in `output_config.format`, a tool's `input_schema`, `--json-schema` for `claude -p`, or `output_format` on the Agent SDK's `ClaudeAgentOptions`. The synthesis schema has separate required sections, such as `well_established`, `contested`, `changed_over_time` and `coverage_gaps`, so a disagreement or a missing topic has a home. The synthesis system prompt adds what a schema cannot: mark conflicts with their sources rather than choosing, and show financial figures as tables, news as prose and technical results as lists.",
+        "snippet": [
+          "\"required\": [\"claim\", \"source_url\", \"source_name\", \"publication_date\",",
+          "  \"data_collection_date\", \"relevant_excerpt\", \"methodological_notes\"]"
+        ],
+        "lang": "json"
+      },
+      "ext": {
+        "text": "Research subagents are defined in `.claude/agents/` or passed as `agents` with `AgentDefinition` in the Agent SDK; they reach the web or document stores through tools or MCP servers. A `SubagentStop` hook can read the final answer from `last_assistant_message` and return `decision: \"block\"` with a `reason`, sending the subagent back to add a missing date or source before the coordinator sees it. The coordinator, not the subagent, reconciles conflicting values before synthesis.",
+        "snippet": [
+          "{\"decision\": \"block\", \"reason\": \"Finding 3 has no publication_date; add it.\"}"
+        ],
+        "lang": "json"
+      },
+      "runtime": {
+        "text": "Attribution is lost quietly: once a summarising step drops the claim-source pairs, no later step can bring them back. At run time the coordinator gets every value with its source and date, so figures measured years apart read as a trend, and figures close in time that differ are marked contested, not averaged. Quotes that fail the check are retried once, then left out and listed, and topics nobody covered appear as gaps. With citations on, `cited_text` does not count toward output tokens, so grounded answers cost less than having the model copy quotes.",
+        "snippet": [
+          "bad = [f for f in findings if f[\"relevant_excerpt\"] not in texts[f[\"source_url\"]]]"
+        ],
+        "lang": "python"
+      },
+      "sources": [
+        "https://platform.claude.com/docs/en/build-with-claude/citations",
+        "https://platform.claude.com/docs/en/build-with-claude/structured-outputs",
+        "https://code.claude.com/docs/en/agent-sdk/python",
+        "https://code.claude.com/docs/en/sub-agents",
+        "https://code.claude.com/docs/en/hooks",
+        "https://code.claude.com/docs/en/cli-reference"
+      ]
+    }
+  ]
+}

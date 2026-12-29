@@ -60,7 +60,7 @@ Rules of thumb:
 | Domain N in code (CCAF) | `<domain name>/live-domain<N>`, in the domain's folder | `/CCAF/agentic-architecture-and-orchestration/live-domain1` |
 | Hands-on exercise N (CCAF) | `<page-name>/exercise<N>` | `/CCAF/build-a-structured-data-extraction-pipeline/exercise3` |
 | Mindmap (the whole exam on one map) | `mindmap` | `/CCAF/mindmap`, `/AZ-700/mindmap` |
-| CCAF CCER (each topic in plain English, then its Code, Configuration, Extensibility and Runtime) | `ccer` | `/CCAF/ccer` |
+| CCAF CCER (every concept: why, how it flows, build, configure, anti-patterns, do) | `ccer` | `/CCAF/ccer` |
 | CCAF Final Cheat Sheet (the exact names, exam traps, last-hour lines and anti-patterns on one page; last in the menu) | `final-cheat-sheet` | `/CCAF/final-cheat-sheet` |
 | Library home | `/<EXAM>/` | `/AZ-700/` |
 

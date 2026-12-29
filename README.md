@@ -24,7 +24,7 @@ all lowercase after the exam code, with no `.html`.
 | Practice assessment (Architect) | `/CCAF/full-syllabus/assessment1` |
 | Practice assessment (Associate) | `/CCAF/associate/assessment1` |
 | Mindmap | `/CCAF/mindmap` |
-| CCER: each topic in plain English, then Code, Configuration, Extensibility, Runtime | `/CCAF/ccer` |
+| CCER: every concept as why, an animated flow, build, configure, anti-patterns, do | `/CCAF/ccer` |
 | Final Cheat Sheet | `/CCAF/final-cheat-sheet` |
 
 The rules are code in `src/sitekit.py`, the same file in every exam repo. A page has only its current address.

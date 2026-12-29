@@ -43,7 +43,7 @@ exams (`AZ-305`, `AZ-700`) are repos of their own.
 - **The CCAF menu is the exam guide's three parts, then the practice exams:** Scenarios, the task statements by domain,
   Exercises, `Practice Assessments · CCAF-Architect`, then `Practice Assessments · CCAF-Associate` (the other exam,
   CCAO-F: only its three assessments, `/CCAF/associate/assessment1` … `3`), then the Mindmap (`/CCAF/mindmap`), then
-  CCER (`/CCAF/ccer`: each topic in plain English, then its Code, Configuration, Extensibility and Runtime), then
+  CCER (`/CCAF/ccer`: every concept as why you need it, an animated flow, build, configure, anti-patterns, do), then
   the Final Cheat Sheet (`/CCAF/final-cheat-sheet`). Nothing else. The site is titled **CCAF-Architect**, and **CCAF-Associate** on the
   Associate's pages; the addresses and the repo stay `CCAF`. A scenario
   opens its live example (`live-exampleN`): one project covering the scenario's text, every phrase a link to its code.

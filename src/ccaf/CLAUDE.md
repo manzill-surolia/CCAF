@@ -19,10 +19,10 @@ The scenarios and task statements have no page here: the menu opens their code p
 ## What the build prints, and the targets
 
 - `pages: 36 + 6 practice assessments + 3 for the Associate exam`; `mindmap: 5 domains · 30 tasks · 6 scenarios`;
-  `ccer: 25 topics · 100 lenses · 30 tasks` and no `ccer warning:`;
+  `ccer: 25 concepts · 100 anti-patterns · 30 tasks` and no `ccer warning:`;
   `final cheat sheet: 172 exact names · 15 exam traps · 150 anti-patterns`.
 - `explanations: N/428 code blocks annotated`: 0 missing, 0 stale, 0 uncovered lines after any workbook or parser
-  change. `explainers: 37 specs` (`content/workflows.json`, drawn on the Mindmap and in the PDFs).
+  change. `explainers: 62 specs` (`content/workflows.json`, drawn on the Mindmap, CCER and in the PDFs).
 - `mcq cards: 148 (standard 141, inside code 4, verdict 3; 6 multiple response)` and no `mcq warning:`. `mcq balance:`
   on the 142 single-answer cards: each letter 20–30%, correct option longest ≤ 40%, median correct ÷ wrong length
   ≤ 1.15, 0 giveaway words. Multiple response: correct options all longest in 0 cards, median ≤ 1.15.
@@ -74,16 +74,18 @@ A change to these heuristics changes the site and the PDFs at once, and can move
   [{name, note}]}}}`. One concept per guide Knowledge/Skills item, in our own words (no 8-word run may match the
   guide); ≥ 2 anti-patterns per task; 6–8 last-hour lines per domain. `to` is a task or scenario slug (it leads to its
   code page) or a live-project file (`live-example5#/REVIEW.md`). Keep each line true to the code it links to.
-- `ccer.json`: the CCER page (`ccer.py`): `{about, lenses: {code, config, ext, runtime: {label, about}}, topics: [{id,
-  title, tasks: ["1.1"], scenario, plain, code|config|ext|runtime: {text, snippet, lang}, sources}]}`. A topic sits
-  under the domain of its first task. `plain` is 3–5 sentences of simple narrative English set in its exam `scenario`
-  (1–6; the customer support agent by default; every scenario used), with no code marks and no everyday analogies; each lens is short prose (`name` marks become code) with
-  a snippet of 2 lines at most (100 characters each). Every task is in a topic; no 8-word run may match the guide.
-  Check every name, flag and setting against the current docs.
+- `ccer.json`: the CCER page (`ccer.py`): `{about, topics: [{id, title, tasks: ["1.1"], scenario, why, what, build,
+  configure, runtime, avoid, do, sources}]}`, one card per concept: why you need it (2–3 bullets set in its exam
+  `scenario` 1–6, the customer support agent by default, every scenario used), an animated flow (a `workflows.json`
+  spec with `pages: ["ccer-<id>"]`), what it is (2–5), build and configure (`{points: 2–4, snippet ≤ 6 lines × 100,
+  lang, table?: [[what, file or command, scope]]}`), what happens when it runs (2–3), anti-patterns (2–4 `{mistake,
+  why, fix}`) and do this (2–4). Bullets are simple English, `name` marks become code. A topic sits under the domain
+  of its first task; every task is in a topic; no 8-word run may match the guide. Check every name, path, flag and
+  setting against the current docs.
 - `course-map.json`: which task each course-guide lecture goes under (`course_merge.py`; the build fails on a lecture
   missing from it). `course/` holds the guide's .docx (no script makes it, so it can't be regenerated) and the lecture
   samples (`course/CLAUDE.md`).
-- `workflows.json`: the explainers the PDFs draw, and the flows on the Mindmap, `{workflows: {id: {title, pages, problem, solution, lanes: [{label,
+- `workflows.json`: the explainers the PDFs draw, and the flows on the Mindmap and CCER, `{workflows: {id: {title, pages, problem, solution, lanes: [{label,
   steps, loop}]}}}`. Steps are numbered by `load_workflows()`: never write numbers into step text. 1–4 lanes of up to
   6 steps, steps ≤ 42 characters, labels ≤ 24 with no colon, every lane labelled when there are several.
 - The exam guide's own text appears only where chosen: the 12 sample questions, the scenario and exercise texts

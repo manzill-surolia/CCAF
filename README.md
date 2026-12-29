@@ -23,6 +23,7 @@ all lowercase after the exam code, with no `.html`.
 | Scenario: opens its code page | `/CCAF/customer-support-resolution-agent/live-example1` |
 | Practice assessment (Architect) | `/CCAF/full-syllabus/assessment1` |
 | Practice assessment (Associate) | `/CCAF/associate/assessment1` |
+| Mindmap | `/CCAF/mindmap` |
 | Final Cheat Sheet | `/CCAF/final-cheat-sheet` |
 
 The rules are code in `src/sitekit.py`, the same file in every exam repo. A page has only its current address.

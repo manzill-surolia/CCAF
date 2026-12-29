@@ -59,7 +59,7 @@ Rules of thumb:
 | CCAF task X.Y: its code page | `<domain>/<page-name>/task<X><letter>`, written by `src/ccaf-live/build_live.py` (the domain's project showing only that task) | `/CCAF/agentic-architecture-and-orchestration/agentic-loop-implementation/task1a` |
 | Domain N in code (CCAF) | `<domain name>/live-domain<N>`, in the domain's folder | `/CCAF/agentic-architecture-and-orchestration/live-domain1` |
 | Hands-on exercise N (CCAF) | `<page-name>/exercise<N>` | `/CCAF/build-a-structured-data-extraction-pipeline/exercise3` |
-| Mindmap (AZ libraries) | `mindmap` | `/AZ-700/mindmap` |
+| Mindmap (the whole exam on one map) | `mindmap` | `/CCAF/mindmap`, `/AZ-700/mindmap` |
 | CCAF Final Cheat Sheet (the exact names, exam traps, last-hour lines and anti-patterns on one page; last in the menu) | `final-cheat-sheet` | `/CCAF/final-cheat-sheet` |
 | Library home | `/<EXAM>/` | `/AZ-700/` |
 

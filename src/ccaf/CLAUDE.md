@@ -2,7 +2,8 @@
 
 Two workbooks of Claude Certified Architect — Foundations study material (`CCAF Cases.xlsx`, `CCAF Tasks.xlsx`) are the
 only source of the study text; hand-written layers live in `content/`. `build_site.py` writes the library's own pages
-into `site/`: the home page, the six practice assessments, the three for the Associate exam and the Final Cheat Sheet.
+into `site/`: the home page, the six practice assessments, the three for the Associate exam, the Mindmap and the
+Final Cheat Sheet.
 The scenarios and task statements have no page here: the menu opens their code pages, which
 `../ccaf-live/build_live.py` writes. The root `build.py` runs both and copies them into `_site/CCAF/`; CI is the root `.github/workflows/pages.yml`.
 
@@ -17,9 +18,10 @@ The scenarios and task statements have no page here: the menu opens their code p
 
 ## What the build prints, and the targets
 
-- `pages: 36 + 6 practice assessments + 3 for the Associate exam`; `final cheat sheet: 172 exact names · 15 exam traps · 150 anti-patterns`.
+- `pages: 36 + 6 practice assessments + 3 for the Associate exam`; `mindmap: 5 domains · 30 tasks · 6 scenarios`;
+  `final cheat sheet: 172 exact names · 15 exam traps · 150 anti-patterns`.
 - `explanations: N/428 code blocks annotated`: 0 missing, 0 stale, 0 uncovered lines after any workbook or parser
-  change. `explainers: 37 specs` (`content/workflows.json`, drawn only in the PDFs).
+  change. `explainers: 37 specs` (`content/workflows.json`, drawn on the Mindmap and in the PDFs).
 - `mcq cards: 148 (standard 141, inside code 4, verdict 3; 6 multiple response)` and no `mcq warning:`. `mcq balance:`
   on the 142 single-answer cards: each letter 20–30%, correct option longest ≤ 40%, median correct ÷ wrong length
   ≤ 1.15, 0 giveaway words. Multiple response: correct options all longest in 0 cards, median ≤ 1.15.
@@ -66,7 +68,7 @@ A change to these heuristics changes the site and the PDFs at once, and can move
 - `associate/` (`associate.py`): the Associate exam (CCAO-F): `blueprint.json` (its guide's domains, weights and 21 skills,
   and a form's questions per domain), `guide-samples.json` (the guide's 3 samples, word for word) and
   `assessment-1..3.json`, whose questions have a `skill` ("2.3") in place of a task and a scenario.
-- `concepts.json`: the Final Cheat Sheet's data (`final_sheet.py`): `{about, guide: {"1.1": [k, s]}, domains: {"1":
+- `concepts.json`: the data of the Final Cheat Sheet (`final_sheet.py`) and the Mindmap (`mindmap.py`): `{about, guide: {"1.1": [k, s]}, domains: {"1":
   {summary, lastHour}}, tasks: {slug: {concepts: [{ref, text, to}], antipatterns: [{mistake, why, fix, to}], exact:
   [{name, note}]}}}`. One concept per guide Knowledge/Skills item, in our own words (no 8-word run may match the
   guide); ≥ 2 anti-patterns per task; 6–8 last-hour lines per domain. `to` is a task or scenario slug (it leads to its
@@ -74,7 +76,7 @@ A change to these heuristics changes the site and the PDFs at once, and can move
 - `course-map.json`: which task each course-guide lecture goes under (`course_merge.py`; the build fails on a lecture
   missing from it). `course/` holds the guide's .docx (no script makes it, so it can't be regenerated) and the lecture
   samples (`course/CLAUDE.md`).
-- `workflows.json`: the explainers the PDFs draw, `{workflows: {id: {title, pages, problem, solution, lanes: [{label,
+- `workflows.json`: the explainers the PDFs draw, and the flows on the Mindmap, `{workflows: {id: {title, pages, problem, solution, lanes: [{label,
   steps, loop}]}}}`. Steps are numbered by `load_workflows()`: never write numbers into step text. 1–4 lanes of up to
   6 steps, steps ≤ 42 characters, labels ≤ 24 with no colon, every lane labelled when there are several.
 - The exam guide's own text appears only where chosen: the 12 sample questions, the scenario and exercise texts
@@ -85,7 +87,7 @@ A change to these heuristics changes the site and the PDFs at once, and can move
 
 - `collect()` parses both workbooks into page dicts (slug from serial: `task-1-1`, `scenario-3`). `main()` passes the
   scenarios and tasks to `Site` as `moved`, so links to them lead to their code pages (`code_href`).
-- `site/data/index.json` and `site/data/pages/<slug>.json` (the assessments and the Final Cheat Sheet) are the
+- `site/data/index.json` and `site/data/pages/<slug>.json` (the assessments, the Mindmap and the Final Cheat Sheet) are the
   canonical output; each page also embeds its JSON as `#ccaf-page`. Everything under `site/` but `site/assets/` is
   rebuilt every run. Addresses come from `../sitekit.py` (root `URLS.md`); a CCAF page has only its current address.
 - `SHELL` is a `str.format` template (literal braces doubled); `AI_PANEL` / `AI_TOGGLE` are plain strings.
@@ -99,8 +101,12 @@ A change to these heuristics changes the site and the PDFs at once, and can move
   line; a results section per domain and scenario with `EXAM_PAGE`. Keep it that way. The Associate's (`associate_pages`,
   `associate_html`, slug = address `associate/assessment<N>`) share `assessment_shell`, with no scenario tag and results
   by domain only. `BRAND` / `associate.BRAND` is the name in the top bar and the page title.
+- **Mindmap** (`mindmap.py`, framed by `doc_shell` like the Final Cheat Sheet): a branch per domain with a card per task
+  (`#m-1-5`: its flow, concepts, anti-patterns), then the scenarios (`#m-scenario-1`: flow, and chips for the tasks its
+  assessment questions test). It holds no text of its own. A card's title opens the code page; a concept or
+  anti-pattern is a link only when it leads somewhere else. `app.js` "flows" plays a flow once it is in view.
 - **Menu:** Scenarios, Domain 1–5 (task statements), Exercises (`live_nav`), Practice Assessments · CCAF-Architect,
-  Practice Assessments · CCAF-Associate, Final Cheat Sheet.
+  Practice Assessments · CCAF-Associate, Mindmap, Final Cheat Sheet.
   Code pages' "← CCAF-Architect Library" returns to `/CCAF/#nav-<entry>`. `live_page()` / `href_of()` accept `live-example`,
   `exercise` and `live-domain` links (`live-domain1#/hooks/normalize.py`).
 

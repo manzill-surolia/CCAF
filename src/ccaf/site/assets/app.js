@@ -381,6 +381,59 @@
     if (e.target.closest(".cs-print")) window.print();
   });
 
+  /* ---------------------------------------------------------- flows (the Mindmap) */
+
+  // Each flow plays the first time it scrolls into view, and its card fades in
+  // and draws its branch; Replay runs the flow again. Before that it waits
+  // dimmed (.is-armed). The animation itself is CSS (app.css "flows"), which
+  // also switches it off under prefers-reduced-motion; without JS it is static.
+  var flows = Array.prototype.slice.call(document.querySelectorAll(".flow"));
+  var players = flows.concat(Array.prototype.slice.call(document.querySelectorAll(".mm-block")));
+
+  function playFlow(fig) {
+    fig.classList.remove("is-playing");
+    void fig.offsetWidth;  // reflow so the CSS animations start from the top
+    fig.classList.add("is-playing");
+  }
+
+  // Lanes run left to right only while every step box gets ~110px; otherwise
+  // (phones, or a 5-6 step lane in a narrow column) the flow is stacked.
+  var STEP_MIN = 110, STEP_GAP = 26;
+  function fitFlow(fig) {
+    var most = 0;
+    each(fig.querySelectorAll(".flow-steps"), function (ol) { most = Math.max(most, ol.children.length); });
+    var room = fig.querySelector(".flow-lanes").clientWidth;
+    fig.classList.toggle("is-stacked", (room - (most - 1) * STEP_GAP) / most < STEP_MIN);
+  }
+
+  if (flows.length) {
+    flows.forEach(fitFlow);
+    if ("ResizeObserver" in window) {
+      var flowSize = new ResizeObserver(function (entries) {
+        entries.forEach(function (e) { fitFlow(e.target); });
+      });
+      flows.forEach(function (f) { flowSize.observe(f); });
+    }
+    if ("IntersectionObserver" in window && !reduceMotion) {
+      // Play once 35% of it is visible, or once it fills half the screen
+      // (a tall flow on a phone may never be 35% visible).
+      var flowSeen = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          if (e.isIntersecting && (e.intersectionRatio >= 0.35 ||
+              e.intersectionRect.height >= window.innerHeight * 0.5)) {
+            playFlow(e.target);
+            flowSeen.unobserve(e.target);
+          }
+        });
+      }, { threshold: [0, 0.1, 0.2, 0.35] });
+      players.forEach(function (f) { f.classList.add("is-armed"); flowSeen.observe(f); });
+    }
+    document.addEventListener("click", function (e) {
+      var btn = e.target.closest(".flow-replay");
+      if (btn) playFlow(btn.closest(".flow"));
+    });
+  }
+
   /* ---------------------------------------------------------- MCQ cards */
 
   // Each multiple-choice card (build_site.render_mcq) is one box: a step

@@ -42,8 +42,8 @@ exams (`AZ-305`, `AZ-700`) are repos of their own.
   code can't show the exam's line moves to the code that can. The lit code lines are a clear blue with a bar on the left.
 - **The CCAF menu is the exam guide's three parts, then the practice exams:** Scenarios, the task statements by domain,
   Exercises, `Practice Assessments · CCAF-Architect`, then `Practice Assessments · CCAF-Associate` (the other exam,
-  CCAO-F: only its three assessments, `/CCAF/associate/assessment1` … `3`), then the Final Cheat Sheet
-  (`/CCAF/final-cheat-sheet`). Nothing else. The site is titled **CCAF-Architect**, and **CCAF-Associate** on the
+  CCAO-F: only its three assessments, `/CCAF/associate/assessment1` … `3`), then the Mindmap (`/CCAF/mindmap`), then
+  the Final Cheat Sheet (`/CCAF/final-cheat-sheet`). Nothing else. The site is titled **CCAF-Architect**, and **CCAF-Associate** on the
   Associate's pages; the addresses and the repo stay `CCAF`. A scenario
   opens its live example (`live-exampleN`): one project covering the scenario's text, every phrase a link to its code.
 - **Right pane:** the exam's text first, then "How this project works" (the project, the backend, the logic step by

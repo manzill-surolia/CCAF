@@ -38,6 +38,7 @@ DATA = HERE / "content" / "ccer.json"
 TASKS = HERE.parent / "ccaf-live" / "tasks.json"
 
 GROUP = "CCER"
+REPO_MAP_HREF = "/CCAF/repo-map#c-"
 SLUG = "ccer"
 SNIPPET_LINES = 6
 SNIPPET_WIDTH = 100
@@ -256,17 +257,21 @@ def _avoid(items: list[dict]) -> str:
     return f'<ul class="ccer-avoid">{rows}</ul>'
 
 
-def _chips(t: Topic, titles: dict[int, str], link: Link) -> str:
-    """The concept's task chips, then the scenario its "why" is set in; each opens its code page."""
+def _chips(t: Topic, titles: dict[int, str], link: Link, setup: dict[str, str]) -> str:
+    """The concept's task chips, then the scenario its "why" is set in; each opens its code page. Then, when the
+    Repo Map sets this concept up step by step, a chip to its card there."""
     chips = "".join(
         f'<a class="mm-chip" href="{A(link(task_slug(tag)) or "#")}">{E(tag)}</a>' for tag in t["tasks"])
     n = t["scenario"]
     scen = (f'<span class="mm-chips-label ccer-scen-label">Scenario</span><a class="mm-chip ccer-scen" '
             f'href="{A(link(f"scenario-{n}") or "#")}">S{n} \u00b7 {E(titles.get(n, ""))}</a>')
-    return f'<p class="mm-chips ccer-tasks"><span class="mm-chips-label">Task statements</span>{chips}{scen}</p>'
+    how = (f'<a class="mm-chip ccer-setup" href="{A(REPO_MAP_HREF + setup[t["id"]])}">Set it up: Repo Map</a>'
+           if t["id"] in setup else "")
+    return f'<p class="mm-chips ccer-tasks"><span class="mm-chips-label">Task statements</span>{chips}{scen}{how}</p>'
 
 
-def _card(toc: _Toc, n: int, t: Topic, titles: dict[int, str], workflows: Workflows, link: Link) -> str:
+def _card(toc: _Toc, n: int, t: Topic, titles: dict[int, str], workflows: Workflows, link: Link,
+          setup: dict[str, str]) -> str:
     head = toc.h(f'h-{t["id"]}', t["title"], 2, "h3", "ccer-topic-h", f'<span class="mm-num">{n}</span>{E(t["title"])}')
     parts = [
         _section("why", LISTS["why"][0], _bullets(t["why"])),
@@ -278,12 +283,13 @@ def _card(toc: _Toc, n: int, t: Topic, titles: dict[int, str], workflows: Workfl
         _section("avoid", AVOID[0], _avoid(t["avoid"])),
         _section("do", LISTS["do"][0], _bullets(t["do"])),
     ]
-    return f'<section class="ccer-topic mm-block" id="c-{A(t["id"])}">{head}{_chips(t, titles, link)}{"".join(parts)}</section>'
+    return f'<section class="ccer-topic mm-block" id="c-{A(t["id"])}">{head}{_chips(t, titles, link, setup)}{"".join(parts)}</section>'
 
 
 def render(p: dict, data: dict, domains: dict[int, str], workflows: Workflows,
-           link: Link) -> tuple[str, str, list[dict], str]:
-    """The page's source line, lead, "On this page" entries and body. Concepts sit under the domain of their first task."""
+           link: Link, setup: dict[str, str] | None = None) -> tuple[str, str, list[dict], str]:
+    """The page's source line, lead, "On this page" entries and body. Concepts sit under the domain of their first task.
+    `setup` maps a card's id to the Repo Map card that sets it up (repo_map.setup_cards)."""
     toc = _Toc()
     titles = {s["n"]: s["title"] for s in scenarios()}
     body = []
@@ -297,7 +303,7 @@ def render(p: dict, data: dict, domains: dict[int, str], workflows: Workflows,
         cards = []
         for t in topics:
             n += 1
-            cards.append(_card(toc, n, t, titles, workflows, link))
+            cards.append(_card(toc, n, t, titles, workflows, link, setup or {}))
         body.append(f'<section class="ccer-dom" style="--dc:var(--dom-{d})">{head}{"".join(cards)}</section>')
     src = f"content/ccer.json and content/workflows.json \u00b7 {E(p['meta'])}"
     return src, E(data["about"]), toc.items, f'<div class="ccer">{"".join(body)}</div>'

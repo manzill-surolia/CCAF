@@ -19,6 +19,7 @@ published addresses follow the pattern
                      (the name drops "Practice exam · case studies ": AZ-305 -> s1-and-s2/assessment1)
     mindmap       -> mindmap
     ccer          -> ccer (CCAF)
+    repo-map      -> repo-map (CCAF)
     final-cheat-sheet -> final-cheat-sheet (CCAF)
 
 <item word> and <case word> are what the exam calls them (Site(item=..., case=...)):
@@ -53,6 +54,7 @@ NUMBERED = re.compile(r"^(scenario|assessment|workflow|cheatsheet)-(\d+)$")
 FIXED = {  # pages with no number: published as they are
     "mindmap": "mindmap",
     "ccer": "ccer",
+    "repo-map": "repo-map",
     "final-cheat-sheet": "final-cheat-sheet",
 }
 DOMAIN_PREFIX = re.compile(r"^Domain \d+\s*[:·-]\s*", re.I)
@@ -62,7 +64,8 @@ ASSESSMENT_PREFIX = re.compile(r"^Practice exam\s*[:·-]\s*(?:case stud(?:y|ies)
 # Top-level folders a page name may not take: the library's own folders and files,
 # and the folders of earlier addresses that hold redirect pages.
 RESERVED = {"assets", "data", "index", "pages", "mindmap", "task", "skill", "domain", "foundation",
-            "case-study", "assessment", "workflow", "cheat-sheet", "practice-exam", "final-cheat-sheet", "ccer"}
+            "case-study", "assessment", "workflow", "cheat-sheet", "practice-exam", "final-cheat-sheet", "ccer",
+            "repo-map"}
 
 
 def letter(n: int) -> str:

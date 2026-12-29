@@ -709,6 +709,88 @@
     aRender();
   }
 
+  /* ---------------------------------------------------------- repo map */
+
+  // The Repo Map (repo_map.py): a chip, a file or the card being read picks a
+  // concept; its files light up and the folders that hold them blink.
+  var rmap = document.querySelector(".rmap");
+  if (rmap) {
+    var rmapNodes = Array.prototype.slice.call(rmap.querySelectorAll(".rmap-tree li[data-c]"));
+    var rmapChips = Array.prototype.slice.call(rmap.querySelectorAll(".rmap-chip"));
+    var rmapCards = Array.prototype.slice.call(rmap.querySelectorAll(".rmap-concept"));
+    var rmapPicked = "";
+    var rmapQuietUntil = 0;  // while a pick scrolls to its card, the cards it passes don't pick
+    var rmapHas = function (el, id) { return (" " + el.getAttribute("data-c") + " ").indexOf(" " + id + " ") >= 0; };
+    // Restart the blink: removing the class, then reading layout, lets the animation run again.
+    var rmapBlink = function (li) {
+      li.classList.remove("is-blink");
+      void li.offsetWidth;
+      li.classList.add("is-blink");
+    };
+    var rmapPick = function (id, scroll) {
+      rmapPicked = id;
+      rmap.classList.toggle("has-pick", !!id);
+      rmapChips.forEach(function (c) { c.setAttribute("aria-pressed", String(c.getAttribute("data-go") === id)); });
+      rmapCards.forEach(function (c) { c.classList.toggle("is-pick", c.getAttribute("data-c") === id); });
+      rmapNodes.forEach(function (li) {
+        var on = !!id && rmapHas(li, id);
+        li.classList.toggle("is-lit", on);
+        if (!on) { li.classList.remove("is-blink"); return; }
+        if (li.classList.contains("rmap-dir")) { li.firstElementChild.open = true; rmapBlink(li); }
+      });
+      if (!id || !scroll) return;
+      var card = document.getElementById("c-" + id);
+      rmapQuietUntil = Date.now() + 1200;
+      if (card) card.scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" });
+    };
+    // Side by side, the tree stays in view (sticky); stacked, it sits above the cards.
+    var rmapSide = rmap.querySelector(".rmap-side");
+    var rmapStacked = function () { return getComputedStyle(rmapSide).position !== "sticky"; };
+    var rmapToTree = function () {
+      rmapQuietUntil = Date.now() + 1200;
+      rmapSide.scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" });
+    };
+    // A chip shows its folders blinking: side by side it also opens the card; stacked it goes up to the tree.
+    rmapChips.forEach(function (c) {
+      c.addEventListener("click", function () {
+        var id = c.getAttribute("data-go");
+        if (id === rmapPicked) { rmapPick("", false); return; }
+        var stacked = rmapStacked();
+        rmapPick(id, !stacked);
+        if (stacked) rmapToTree();
+      });
+    });
+    // Stacked, a card's button goes back up to the tree.
+    rmap.querySelectorAll(".rmap-totree").forEach(function (b) {
+      b.addEventListener("click", function () {
+        rmapPick(b.getAttribute("data-go"), false);
+        rmapToTree();
+      });
+    });
+    // A file opens its concept; "md" only when the file has no other.
+    rmap.querySelectorAll(".rmap-file .rmap-row").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var tags = b.parentNode.getAttribute("data-c").split(" ").filter(Boolean);
+        var id = tags.filter(function (t) { return t !== "md"; })[0] || tags[0];
+        if (id) rmapPick(id, true);
+      });
+    });
+    // While reading, the card at the top of the screen lights its files.
+    if ("IntersectionObserver" in window) {
+      var rmapSpy = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          var id = e.target.getAttribute("data-c");
+          if (e.isIntersecting && id !== rmapPicked && Date.now() > rmapQuietUntil) rmapPick(id, false);
+        });
+      }, { rootMargin: "-20% 0px -70% 0px" });
+      rmapCards.forEach(function (c) { rmapSpy.observe(c); });
+    }
+    // On arrival every folder blinks once, to show there is something inside.
+    var rmapHash = (location.hash.match(/^#(?:c|h)-(.+)$/) || [])[1];
+    if (rmapHash && document.getElementById("c-" + rmapHash)) rmapPick(rmapHash, false);
+    else rmap.querySelectorAll(".rmap-dir").forEach(rmapBlink);
+  }
+
   /* ---------------------------------------------------------- page data */
 
   // Everything from here on needs the page's embedded JSON, so the index page

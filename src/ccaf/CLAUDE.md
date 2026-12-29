@@ -2,8 +2,8 @@
 
 Two workbooks of Claude Certified Architect — Foundations study material (`CCAF Cases.xlsx`, `CCAF Tasks.xlsx`) are the
 only source of the study text; hand-written layers live in `content/`. `build_site.py` writes the library's own pages
-into `site/`: the home page, the six practice assessments, the three for the Associate exam, the Mindmap, CCER and
-the Final Cheat Sheet.
+into `site/`: the home page, the six practice assessments, the three for the Associate exam, the Mindmap, CCER, the
+Repo Map and the Final Cheat Sheet.
 The scenarios and task statements have no page here: the menu opens their code pages, which
 `../ccaf-live/build_live.py` writes. The root `build.py` runs both and copies them into `_site/CCAF/`; CI is the root `.github/workflows/pages.yml`.
 
@@ -19,7 +19,8 @@ The scenarios and task statements have no page here: the menu opens their code p
 ## What the build prints, and the targets
 
 - `pages: 36 + 6 practice assessments + 3 for the Associate exam`; `mindmap: 5 domains · 30 tasks · 6 scenarios`;
-  `ccer: 25 concepts · 100 anti-patterns · 30 tasks` and no `ccer warning:`;
+  `ccer: 25 concepts · 100 anti-patterns · 30 tasks` and no `ccer warning:`; `repo map: 11 concepts · 27 files ·
+  48 setup steps` and no `repo-map warning:`;
   `final cheat sheet: 172 exact names · 15 exam traps · 150 anti-patterns`.
 - `explanations: N/428 code blocks annotated`: 0 missing, 0 stale, 0 uncovered lines after any workbook or parser
   change. `explainers: 62 specs` (`content/workflows.json`, drawn on the Mindmap, CCER and in the PDFs).
@@ -82,6 +83,12 @@ A change to these heuristics changes the site and the PDFs at once, and can move
   why, fix}`) and do this (2–4). Bullets are simple English, `name` marks become code. A topic sits under the domain
   of its first task; every task is in a topic; no 8-word run may match the guide. Check every name, path, flag and
   setting against the current docs.
+- `repo-map.json`: the Repo Map (`repo_map.py`): `{about, repo, tree, home, concepts}`. `tree` / `home` are the
+  example repo and `~/`, nodes `{n, note, c?: [concept ids], kids?}` (a folder has `kids`; it blinks for every concept
+  inside it). A concept is `{id, chip, title, what, where: [[file, who reads it and when, in git]], config?, code?:
+  [{file, lines}], steps?: [{do, why, cmd?}], check?, see: [{label, to}], ccer}`: `see` names a live-project file
+  (`live-example1#/hooks/refund_guard.py`), `ccer` its CCER card; CCER's cards link back (`setup_cards`). Run every
+  sample before it goes in, and check every key, flag and command against the current docs.
 - `course-map.json`: which task each course-guide lecture goes under (`course_merge.py`; the build fails on a lecture
   missing from it). `course/` holds the guide's .docx (no script makes it, so it can't be regenerated) and the lecture
   samples (`course/CLAUDE.md`).
@@ -96,7 +103,7 @@ A change to these heuristics changes the site and the PDFs at once, and can move
 
 - `collect()` parses both workbooks into page dicts (slug from serial: `task-1-1`, `scenario-3`). `main()` passes the
   scenarios and tasks to `Site` as `moved`, so links to them lead to their code pages (`code_href`).
-- `site/data/index.json` and `site/data/pages/<slug>.json` (the assessments, the Mindmap, CCER and the Final Cheat Sheet) are the
+- `site/data/index.json` and `site/data/pages/<slug>.json` (the assessments, the Mindmap, CCER, the Repo Map and the Final Cheat Sheet) are the
   canonical output; each page also embeds its JSON as `#ccaf-page`. Everything under `site/` but `site/assets/` is
   rebuilt every run. Addresses come from `../sitekit.py` (root `URLS.md`); a CCAF page has only its current address.
 - `SHELL` is a `str.format` template (literal braces doubled); `AI_PANEL` / `AI_TOGGLE` are plain strings.
@@ -115,7 +122,7 @@ A change to these heuristics changes the site and the PDFs at once, and can move
   assessment questions test). It holds no text of its own. A card's title opens the code page; a concept or
   anti-pattern is a link only when it leads somewhere else. `app.js` "flows" plays a flow once it is in view.
 - **Menu:** Scenarios, Domain 1–5 (task statements), Exercises (`live_nav`), Practice Assessments · CCAF-Architect,
-  Practice Assessments · CCAF-Associate, Mindmap, CCER, Final Cheat Sheet.
+  Practice Assessments · CCAF-Associate, Mindmap, CCER, Repo Map, Final Cheat Sheet.
   Code pages' "← CCAF-Architect Library" returns to `/CCAF/#nav-<entry>`. `live_page()` / `href_of()` accept `live-example`,
   `exercise` and `live-domain` links (`live-domain1#/hooks/normalize.py`).
 
